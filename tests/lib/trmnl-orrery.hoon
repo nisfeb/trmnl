@@ -44,6 +44,23 @@
     (expect-eq !>(~2026.11.1..05.30.00) !>((to-utc:orr ~2026.11.1..01.30.00 ny)))
     (expect-eq !>(winter) !>((to-utc:orr winter 'Mars/Base')))
   ==
+::  the clocks skip ahead at 07:00 UTC: 02:00 to 03:00 never happens,
+::  and a time in it takes the winter offset
+::
+++  test-to-utc-spring-forward
+  ;:  weld
+    (expect-eq !>(~2026.3.8..06.30.00) !>((to-utc:orr ~2026.3.8..01.30.00 ny)))
+    (expect-eq !>(~2026.3.8..07.30.00) !>((to-utc:orr ~2026.3.8..03.30.00 ny)))
+    (expect-eq !>(~2026.3.8..07.30.00) !>((to-utc:orr ~2026.3.8..02.30.00 ny)))
+  ==
+::  a zone east of UTC: London's summer clock is an hour ahead
+::
+++  test-east-zone
+  =/  ldn  'Europe/London'
+  ;:  weld
+    (expect-eq !>(~2026.7.1..13.00.00) !>((to-local:orr ~2026.7.1..12.00.00 ldn)))
+    (expect-eq !>(~2026.7.1..12.00.00) !>((to-utc:orr ~2026.7.1..13.00.00 ldn)))
+  ==
 ::  ==  copied orrery arms
 ::
 ::  Pat drops off on Wednesdays and Sam on Fridays; nobody is named for
@@ -63,5 +80,7 @@
   ;:  weld
     (expect-eq !>('abc') !>((uid-of-source:orr ['calendar' 'abc'])))
     (expect-eq !>('abc') !>((uid-of-source:orr ['calendar' 'cal/abc'])))
+    ::  a row from anything but the calendar names no uid
+    (expect-eq !>('') !>((uid-of-source:orr ['model' 'cal/abc'])))
   ==
 --
