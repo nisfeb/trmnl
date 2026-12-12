@@ -55,6 +55,28 @@
         ~&  >>>  "trmnl: the web road /sys/eyre/ is refused, so the grocery count is not taken; grant it at /apps/grubbery/permits, then reload trmnl"
         http-dispatch:io
           ::
+          ::  /tick.sig: the screen, drawn at start and every quarter hour
+          ::  after (+draw). The next wake is set before each drawing: the
+          ::  kernel leaves a crashed fiber inert until something comes for
+          ::  it, so a drawing that crashes is tried again at the next
+          ::  quarter hour, when its wake comes. A wake that comes before
+          ::  its time (one a run before a restart left in the queue) is
+          ::  waited past.
+          ::
+          [~ %'tick.sig']
+        ;<  ~  bind:m  (rise-later prod "trmnl: the tick")
+        =|  due=@da
+        |-
+        ;<  now=@da  bind:m  clock
+        ?:  (lth now due)
+          ;<  ~  bind:m  (take-wake /tick)
+          $
+        =/  next=@da  (add (sub now (mod now ~m15)) ~m15)
+        ;<  ~  bind:m  (wake-at /tick next)
+        ;<  ~  bind:m  (tick now)
+        ;<  ~  bind:m  (take-wake /tick)
+        $(due next)
+          ::
           ::  /requests: POST /apps/trmnl/grocery, GET /apps/trmnl
           ::
           [[%requests ~] @]
@@ -338,6 +360,417 @@
   ;<  ~  bind:m
     (write-json-grub '../' 'groceries.json' (pairs:enjs:format ~[['count' (numb:enjs:format u.n)]]))
   (send-simple:srv eyre-id [[204 ~] ~])
+::  ==  the tick
+::
+::  +tick: one drawing (+draw), then state.json written if the payload
+::  sent or the faults moved. The payload kept there is built from the
+::  calendar and orrery only: no URL, token or key reaches it.
+::
+++  tick
+  |=  now=@da
+  =/  m  (fiber:fiber:nexus ,~)
+  ^-  form:m
+  ;<  cfg=json  bind:m  (read-json-grub './' 'settings.json')
+  ;<  st=json  bind:m  (read-json-grub './' 'state.json')
+  =/  was=(map @t json)  (omap (gj:orr st 'faults'))
+  ;<  [fs=(map @t json) sent=(unit json)]  bind:m  (draw now cfg (gj:orr st 'last') was)
+  ?:  &(=(fs was) ?=(~ sent))  (pure:m ~)
+  =/  new=(map @t json)  (~(put by (omap st)) 'faults' o+fs)
+  =?  new  ?=(^ sent)  (~(put by new) 'last' u.sent)
+  (write-json-grub './' 'state.json' o+new)
+::  +draw: one tick's steps. Settings, the calendar's file and orrery's
+::  bodies each stop the drawing when they cannot be had, and nothing is
+::  posted: a screen that stops moving says so in its footer, which
+::  beats one that draws who drives wrong. Then the drive, the view, the
+::  payload fitted to 4,800 bytes (TRMNL takes 5,000 with the wrapper),
+::  and a post when it differs from the last one sent. The footer's time
+::  moves each tick, so a good tick posts, four an hour; the compare
+::  stops a second post in the same minute, as after a restart. Gives
+::  the faults, and the payload when TRMNL took it.
+::
+++  draw
+  |=  [now=@da cfg=json last=json fs=(map @t json)]
+  =/  m  (fiber:fiber:nexus ,[(map @t json) (unit json)])
+  ^-  form:m
+  =/  her=@t  (gs:orr cfg 'her')
+  =/  cal=@t  (gs:orr cfg 'calendar')
+  =/  webhook=@t  (gs:orr cfg 'webhook')
+  =/  unset=(list @t)
+    %+  murn  ~[['webhook' webhook] ['calendar' cal] ['her' her]]
+    |=([k=@t v=@t] ?:(=('' v) `k ~))
+  ?^  unset
+    %-  pure:m  :_  ~
+    %:  raise  fs  now  'settings'
+      "{(trip (rap 3 (join ', ' unset)))} not set, so nothing is posted"
+      "fill it in settings.json"
+    ==
+  =.  fs  (clear fs 'settings')
+  ;<  file=(unit (unit json))  bind:m  (peek-json cal-next (cat 3 cal '.json'))
+  =/  nx=(unit next:tr)  ?~(file ~ ?~(u.file ~ (parse-next:tr u.u.file)))
+  ?~  nx
+    %-  pure:m  :_  ~
+    %:  raise  fs  now  'calendar'
+      "the calendar's next-days file cannot be read, so nothing is posted"
+      "check the calendar id in settings.json, that the calendar lists it in its next.json, and the peek at /apps/grubbery/permits"
+    ==
+  ?.  (current:tr u.nx now)
+    %-  pure:m  :_  ~
+    %:  raise  fs  now  'calendar'
+      "the calendar's next-days file is not today's, so nothing is posted"
+      "the calendar's next fiber may be stopped; reload the calendar"
+    ==
+  =.  fs  (clear fs 'calendar')
+  ;<  ls=(unit (list loaded:orr))  bind:m  read-bodies
+  ?~  ls
+    %-  pure:m  :_  ~
+    %:  raise  fs  now  'orrery'
+      "orrery's people, activities and situations cannot be read, so nothing is posted"
+      "grant the peeks at /apps/grubbery/permits, then reload trmnl"
+    ==
+  =.  fs  (clear fs 'orrery')
+  ;<  mj=(unit (unit json))  bind:m  (peek-json orr-base 'map.json')
+  ;<  gc=(unit (unit json))  bind:m  (peek-json orr-base 'geocache.json')
+  ;<  wx=(unit (unit json))  bind:m  (peek-json orr-base 'weather.json')
+  ;<  gro=json  bind:m  (read-json-grub './' 'groceries.json')
+  =/  or-null  |=(j=(unit (unit json)) ^-(json ?~(j ~ (fall u.j ~))))
+  =/  pins=(map @t @t)  (pins-of (or-null mj))
+  =/  home=@t  (~(gut by pins) 'place/home' '')
+  =/  tz=@t
+    =/  me=(list loaded:orr)  (skim u.ls |=(l=loaded:orr =('person/me' id.l)))
+    =/  z=@t  ?~(me '' (trim-cord:orr (winner-text:orr (fold:orr rows.i.me multi:tr now) 'timezone')))
+    ?:(=('' z) zone.u.nx z)
+  =/  folk  (people:tr u.ls now)
+  =/  name  (namer:tr (texts (gj:orr cfg 'names')) folk)
+  =/  hidden=(set @t)  (silt (murn (ga:orr cfg 'hidden') |=(j=json ?.(?=([%s *] j) ~ `p.j))))
+  =/  occs=(list occ:tr)
+    =/  idx  (by-uid:tr u.ls)
+    =/  geo  (texts (or-null gc))
+    %+  murn  (skim evs.u.nx |=(e=ev:tr (visible:tr e hidden)))
+    |=(e=ev:tr (enrich:tr e idx folk geo pins tz now))
+  =/  hers=(list occ:tr)  (trips:tr occs her name)
+  =/  chain=(unit (list occ:tr))  (next-chain:tr hers now)
+  ::  the drive to the chain's first place, when it starts within three
+  ::  hours, a token is set and both ends have a point
+  =/  ask=(unit @t)
+    ?~  chain  ~
+    ?~  u.chain  ~
+    =/  f=occ:tr  i.u.chain
+    ?.  &((gth start.f now) (lte (sub start.f now) ~h3))  ~
+    ?:  |(=('' (gs:orr cfg 'mapbox')) =('' home) =('' spot.f))  ~
+    `spot.f
+  ;<  [drive=(unit @dr) fs=(map @t json)]  bind:m
+    =/  n  (fiber:fiber:nexus ,[(unit @dr) (map @t json)])
+    ?~  ask  (pure:n ~ fs)
+    ;<  [status=@ud code=@t secs=(unit @ud)]  bind:n  (drive-time (gs:orr cfg 'mapbox') home u.ask)
+    ?^  secs  (pure:n `(mul u.secs ~s1) (clear fs 'mapbox'))
+    =/  c=tape  ?:(=('' code) "" (weld " " (trip code)))
+    %-  pure:n  :-  ~
+    %:  raise  fs  now  'mapbox'
+      "Mapbox answered {(answer status)}{c}, so the screen shows no leave-by"
+      "check the mapbox token in settings.json"
+    ==
+  =/  leave=(unit @da)  ?~(chain ~ ?~(u.chain ~ (leave-by:tr start.i.u.chain drive)))
+  =/  today=@da  (midnight:tr (to-local:orr now tz))
+  =/  =view:tr  (pick-view:tr now tz (on-day:tr hers today tz) chain leave)
+  =/  sky  (weather-of:tr (or-null wx) home)
+  =/  p=json
+    %+  shed:tr
+      (payload:tr view now tz occs her name chain leave sky (gn gro 'count'))
+    4.800
+  ?:  =(p last)  (pure:m fs ~)
+  ;<  [status=@ud *]  bind:m
+    %^  fetch  %webhook  ~s30
+    :^  %'POST'  webhook  ~[['content-type' 'application/json']]
+    `(as-octs:mimes:html (en:json:html (pairs:enjs:format ~[['merge_variables' p]])))
+  ?:  =(200 status)  (pure:m (clear fs 'webhook') `p)
+  %-  pure:m  :_  ~
+  %:  raise  fs  now  'webhook'
+    "TRMNL answered {(answer status)}, so the screen was not updated"
+    "check the webhook URL in settings.json and the plugin"
+  ==
+::  +drive-time: Mapbox's drive from home to a spot, both "lon,lat", as
+::  orrery asks it (+directions-url, +directions-body in its lib): a
+::  POST, because the ship's client cuts a GET's path at the ; between
+::  the points. Its status, its code, and the first route's whole
+::  seconds when the code is "Ok".
+::  ponytail: no depart_at. It asks for the traffic now, and is asked
+::  again each tick, so it tightens as the trip nears.
+::
+++  drive-time
+  |=  [token=@t home=@t spot=@t]
+  =/  m  (fiber:fiber:nexus ,[status=@ud code=@t secs=(unit @ud)])
+  ^-  form:m
+  ;<  [status=@ud body=@t]  bind:m
+    %^  fetch  %mapbox  ~s15
+    :^  %'POST'
+        (cat 3 'https://api.mapbox.com/directions/v5/mapbox/driving-traffic?access_token=' token)
+      ~[['content-type' 'application/x-www-form-urlencoded']]
+    `(as-octs:mimes:html (rap 3 ~['coordinates=' home ';' spot '&overview=false&steps=false']))
+  =/  jon=json  (fall (de:json:html body) ~)
+  ::  the code goes into a console line: a word, or nothing
+  =/  code=@t  (gs:orr jon 'code')
+  =?  code  !(word code)  ''
+  ?.  &(=(200 status) =('Ok' code))  (pure:m status code ~)
+  =/  rs=(list json)  (ga:orr jon 'routes')
+  (pure:m status code ?~(rs ~ (whole (gj:orr i.rs 'duration'))))
+::  +word: letters only, at most 32 of them
+::
+++  word
+  |=  t=@t
+  ^-  ?
+  &((lte (met 3 t) 32) ?=(^ (rush t (plus alf))))
+::  +answer: a status as a line says it; 0 is no answer at all (the
+::  deadline passed, the road is refused, the connection dropped)
+::
+++  answer  |=(s=@ud ^-(tape ?:(=(0 s) "nothing" (a-co:co s))))
+::  +raise: a fault stands under key, said once, when it starts; +clear:
+::  it has cleared, said once, if it stood. Lines carry the key and fixed
+::  words: never a URL, token, key or an event's content.
+::
+++  raise
+  |=  [fs=(map @t json) now=@da key=@t what=tape remedy=tape]
+  ^-  (map @t json)
+  ?:  (~(has by fs) key)  fs
+  ~&  >>  "trmnl: {(trip key)}: {what}; {remedy}"
+  (~(put by fs) key (pairs:enjs:format ~[['since_ms' (numb:enjs:format (da-to-ms now))]]))
+++  clear
+  |=  [fs=(map @t json) key=@t]
+  ^-  (map @t json)
+  ?.  (~(has by fs) key)  fs
+  ~&  >  "trmnl: {(trip key)} cleared"
+  (~(del by fs) key)
+::  +texts: an object's string values by key
+::
+++  texts
+  |=  jon=json
+  ^-  (map @t @t)
+  %-  malt
+  %+  murn  ~(tap by (omap jon))
+  |=([k=@t v=json] ?.(?=([%s *] v) ~ `[k p.v]))
+::  +pins-of: orrery's map.json, each body's point as "lon,lat" by its
+::  ref (a place's area, a polygon, is left out)
+::
+++  pins-of
+  |=  jon=json
+  ^-  (map @t @t)
+  %-  malt
+  %+  murn  (ga:orr jon 'features')
+  |=  f=json
+  ^-  (unit [@t @t])
+  =/  g=json  (gj:orr f 'geometry')
+  =/  c=(list json)  (ga:orr g 'coordinates')
+  =/  ref=@t  (gs:orr (gj:orr f 'properties') 'orrery')
+  ?.  &(=('Point' (gs:orr g 'type')) !=('' ref))  ~
+  ?.  ?=([[%n *] [%n *] *] c)  ~
+  `[ref (rap 3 ~[p.i.c ',' p.i.t.c])]
+::  ~~  orrery's code/lib/orrery.hoon (version 156) lines 7943 to 7948,
+::  word for word: +whole
+++  whole
+  |=  v=json
+  ^-  (unit @ud)
+  ?.  ?=([%n *] v)  ~
+  =/  t=tape  (trip p.v)
+  (rush (crip (scag (fall (find "." t) (lent t)) t)) dem)
+::  ==  reading the other desks
+::
+::  the calendar's next-days files, and orrery's instance
+::
+++  cal-next  `path`/apps/shell/desks/'calendar.desk'/desk/data/'calendar.calendar_app'/next
+++  orr-base  `path`/apps/shell/desks/'orrery.desk'/desk/data/'orrery.orrery_app'
+::  +peek-json: a JSON file another desk keeps: ~ when the road is
+::  refused, [~ ~] when there is no such file or it is not JSON
+::
+++  peek-json
+  |=  [dir=path name=@ta]
+  =/  m  (fiber:fiber:nexus ,(unit (unit json)))
+  ^-  form:m
+  ;<  vw=(unit view:nexus)  bind:m  (peek-soft:io [%& %& dir name] ~)
+  ?:  |(?=(~ vw) ?=([~ %veto *] vw))  (pure:m ~)
+  ?.  ?=([~ %file *] vw)  (pure:m `~)
+  (pure:m `(mole |.(!<(json (need-vase:tarball sang.u.vw)))))
+::  +read-bodies: orrery's people, activities and situations, as its MCP
+::  tools walk its bodies (+bodies-in), a peek for each kind, the three
+::  roads the weir asks. ~ when a road is refused, or when none of the
+::  three is there (no orrery): a kind with no bodies yet has no
+::  directory, and is none.
+::
+++  read-bodies
+  =/  m  (fiber:fiber:nexus ,(unit (list loaded:orr)))
+  ^-  form:m
+  =|  got=(map @ta ball:tarball)
+  =/  kinds=(list @ta)  ~[%person %activity %situation]
+  |-
+  ?~  kinds
+    ?~  got  (pure:m ~)
+    (pure:m `(bodies-in `ball:tarball`[~ got]))
+  ;<  vw=(unit view:nexus)  bind:m  (peek-soft:io [%& %| (weld orr-base /bodies/[i.kinds])] ~)
+  ?:  |(?=(~ vw) ?=([~ %veto *] vw))  (pure:m ~)
+  =?  got  ?=([~ %ball *] vw)  (~(put by got) i.kinds ball.u.vw)
+  $(kinds t.kinds)
+::  ~~  orrery's code/lib/orrery-mcp.hoon (version 156) lines 83 to 114,
+::  word for word: +bodies-in, +body-in, +rows-in
+++  bodies-in
+  |=  b=ball:tarball
+  ^-  (list loaded:orr)
+  %-  zing
+  %+  turn  ~(tap by dir.b)
+  |=  [kind=@ta kb=ball:tarball]
+  ^-  (list loaded:orr)
+  %+  murn  ~(tap by dir.kb)
+  |=  [slug=@ta sb=ball:tarball]
+  ^-  (unit loaded:orr)
+  =/  bf=(unit body:orr)  (body-in sb)
+  ?~  bf  ~
+  `[(rap 3 kind '/' slug ~) u.bf (rows-in sb)]
+++  body-in
+  |=  sb=ball:tarball
+  ^-  (unit body:orr)
+  ?~  fil.sb  ~
+  =/  got  (~(get by contents.u.fil.sb) %body)
+  ?~  got  ~
+  (read-body:orr (sang-noun:tarball sang.u.got))
+++  rows-in
+  |=  sb=ball:tarball
+  ^-  (list row:orr)
+  =/  ob=(unit ball:tarball)  (~(get by dir.sb) %obs)
+  ?~  ob  ~
+  ?~  fil.u.ob  ~
+  %+  murn  ~(tap by contents.u.fil.u.ob)
+  |=  [nam=@ta c=[=sang:tarball gain=? bang=(unit tang)]]
+  ^-  (unit row:orr)
+  =/  o=(unit obs:orr)  (read-obs:orr (sang-noun:tarball sang.c))
+  ?~  o  ~
+  `[nam u.o]
+::  ==  the clock, the timer and the web, asked softly
+::
+::  +clock: the time; with /sys/bowl.sig refused the tick stops here,
+::  and the kernel's bang on tick.sig says so (every file read needs
+::  that road too)
+::
+++  clock
+  =/  m  (fiber:fiber:nexus ,@da)
+  ^-  form:m
+  ;<  c=(unit @da)  bind:m  soft-now
+  ?~  c
+    |=  input:fiber:nexus
+    [~ q.state %fail ~[leaf+"the clock road /sys/bowl.sig is refused; grant it at /apps/grubbery/permits, then reload trmnl"]]
+  (pure:m u.c)
+::  +wake-at: a timer on a wire; with /sys/behn/ refused the tick stops
+::  here, as +clock does. What comes before the timer is set is stale,
+::  and dropped: an HTTP answer is an earlier request's (a late one, or
+::  one asked before a restart; iris answers name no request), so the
+::  request that follows cannot take it for its own; a wake on the same
+::  wire is an earlier timer's, so it cannot end this one early.
+::
+++  wake-at
+  |=  [wir=wire at=@da]
+  =/  m  (fiber:fiber:nexus ,~)
+  ^-  form:m
+  ;<  ~  bind:m
+    %-  send-dart:io
+    [%node (weld wir /set) &+&+[/sys/behn %'main.behn-state'] %poke [/ %timer-set] `[wire @da]`[wir at]]
+  |=  input:fiber:nexus
+  :+  ~  q.state
+  ?+  in  [%skip ~]
+      ~  [%wait ~]
+      [~ %veto *]  [%fail ~[leaf+"the timer road /sys/behn/ is refused; grant it at /apps/grubbery/permits, then reload trmnl"]]
+      [~ %pack * *]
+    ?.  =((weld wir /set) wire.u.in)  [%skip ~]
+    ?^  err.u.in  [%fail u.err.u.in]
+    [%done ~]
+      [~ %poke * *]
+    ?:  =([/ %http-response] p.sage.u.in)  [%wait ~]
+    ?.  =([/ %timer-wake] p.sage.u.in)  [%skip ~]
+    ?:(=(`wir (mole |.(!<(path q.sage.u.in)))) [%wait ~] [%skip ~])
+  ==
+::  +take-wake: the timer on wire. Anything else that comes meanwhile is
+::  dropped: a late HTTP answer, a wake for a deadline already past, an
+::  ack, a poke (a held poke would hang its sender).
+::
+++  take-wake
+  |=  wir=wire
+  =/  m  (fiber:fiber:nexus ,~)
+  ^-  form:m
+  |=  input:fiber:nexus
+  :+  ~  q.state
+  ?.  ?=([~ %poke * *] in)  [%wait ~]
+  ?.  =([/ %timer-wake] p.sage.u.in)  [%wait ~]
+  ?.  =(wir (fall (mole |.(!<(path q.sage.u.in))) /))  [%wait ~]
+  [%done ~]
+::  +fetch: an HTTP request with a deadline, calendar's +fetch-hdr with
+::  the clock, the timer and the send asked softly: status 0 when the
+::  road /sys/iris/ is refused, the deadline passes or the connection
+::  drops. Earlier answers are dropped before it is sent (+wake-at). A
+::  late answer is waited out as long again and dropped, so the next
+::  request cannot take it for its own. The send's wire carries the time,
+::  so two requests are never one to iris.
+::
+++  fetch
+  |=  [tag=@ta life=@dr =request:http]
+  =/  m  (fiber:fiber:nexus ,[status=@ud body=@t])
+  ^-  form:m
+  ;<  now=@da  bind:m  clock
+  ;<  ~  bind:m  (wake-at /fetch (add now life))
+  ;<  sent=?  bind:m  (send-iris /iris/[tag]/(scot %da now) request)
+  ;<  res=$@(?(%none %late) client-response:iris)  bind:m
+    ?.  sent  (pure:(fiber:fiber:nexus ,$@(?(%none %late) client-response:iris)) %none)
+    (take-fetch %fetch)
+  ;<  *  bind:m  (soft-behn /fetch/rest [[/ %timer-rest] `wire`/fetch])
+  ;<  ~  bind:m
+    =/  m  (fiber:fiber:nexus ,~)
+    ?.  ?=(%late res)  (pure:m ~)
+    ;<  now=@da  bind:m  clock
+    ;<  ~  bind:m  (wake-at /fetch-drain (add now life))
+    ;<  *  bind:m  (take-fetch %fetch-drain)
+    ;<  *  bind:m  (soft-behn /fetch-drain/rest [[/ %timer-rest] `wire`/fetch-drain])
+    (pure:m ~)
+  =/  res=(unit client-response:iris)  ?@(res ~ `res)
+  ?~  res  (pure:m [0 ''])
+  ?.  ?=(%finished -.u.res)  (pure:m [0 ''])
+  =/  body=@t  ?~(full-file.u.res '' q.data.u.full-file.u.res)
+  (pure:m [status-code.response-header.u.res body])
+::  +send-iris: a request to the HTTP client, & when it was taken; | when
+::  /sys/iris/ is refused (+send-request:io fails instead)
+::
+++  send-iris
+  |=  [wir=wire =request:http]
+  =/  m  (fiber:fiber:nexus ,?)
+  ^-  form:m
+  ;<  ~  bind:m
+    (send-dart:io %node wir &+&+[/sys/iris %'main.iris-state'] %poke [[/ %iris-request] request])
+  |=  input:fiber:nexus
+  :+  ~  q.state
+  ?+  in  [%skip ~]
+      ~  [%wait ~]
+      [~ %veto *]  [%done |]
+      [~ %pack * *]
+    ?.  =(wir wire.u.in)  [%skip ~]
+    [%done =(~ err.u.in)]
+  ==
+::  ~~  calendar's code/nex/calendar/app.hoon (version 45) lines 2835 to
+::  2856, word for word: +take-fetch
+::  +take-fetch: iris's answer; %late when the timer on wire /tag fires
+::  first; %none when the request was refused or cancelled (no answer
+::  will follow)
+++  take-fetch
+  |=  tag=@ta
+  =/  m  (fiber:fiber:nexus ,$@(?(%none %late) client-response:iris))
+  ^-  form:m
+  |=  input:fiber:nexus
+  :+  ~  q.state
+  ?+  in  [%skip ~]
+      ~  [%wait ~]
+      [~ %veto *]  [%done %none]
+      [~ %poke * *]
+    ?:  =([/ %timer-wake] p.sage.u.in)
+      ?.(=(/[tag] !<(path q.sage.u.in)) [%skip ~] [%done %late])
+    ?.  =([/ %http-response] p.sage.u.in)  [%skip ~]
+    =/  resp=client-response:iris  !<(client-response:iris q.sage.u.in)
+    ::  a long body comes in parts: %progress, then %finished whole
+    ?:  ?=(%progress -.resp)  [%wait ~]
+    ?:  ?=(%cancel -.resp)  [%done %none]
+    [%done resp]
+  ==
 ::  +settings-default: every field empty. The owner fills them in
 ::  through grubbery's file explorer; the tick posts nothing until the
 ::  webhook, the calendar and her ref are set.
