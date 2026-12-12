@@ -354,12 +354,19 @@
     (expect-eq !>(`view`%today) !>((view-at (wed ~h14.m59) ~)))
     (expect-eq !>(`view`%next) !>((view-at (wed ~h15) ~)))
   ==
-::  her last trip, listed first, ends at 19:00
+::  her last trip, listed first, ends at 19:00. However late her last
+::  trip ends, at 22:30 or after midnight, the evening starts by 22:00,
+::  when the screen sleeps.
 ::
 ++  test-view-evening
   =/  late=(list occ)  ~[(trip-at (wed ~h18)) (trip-at (wed ~h16))]
+  =/  later=(list occ)  ~[(trip-at (wed ~h21.m30))]
+  =/  owl=(list occ)  ~[(trip-at (wed ~h23.m30))]
   =/  thu  |=(t=@dr (ny-at ~2026.12.17 t))
   ;:  weld
+    (expect-eq !>(`view`%today) !>((pick-view (wed ~h21.m59) ny later ~ ~)))
+    (expect-eq !>(`view`%tomorrow) !>((pick-view (wed ~h22) ny later ~ ~)))
+    (expect-eq !>(`view`%tomorrow) !>((pick-view (wed ~h22) ny owl ~ ~)))
     (expect-eq !>(`view`%today) !>((pick-view (wed ~h18.m29) ny ~ ~ ~)))
     (expect-eq !>(`view`%tomorrow) !>((pick-view (wed ~h18.m30) ny ~ ~ ~)))
     (expect-eq !>(`view`%today) !>((pick-view (wed ~h18.m30) ny late ~ ~)))

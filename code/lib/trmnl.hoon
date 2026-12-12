@@ -260,11 +260,12 @@
   ?~  drive  ~
   `(sub (sub first u.drive) ~m5)
 ::  +pick-view: the view for the hour. The evening starts at 18:30, or
-::  when her last trip today ends if that is later, and runs to 05:00;
-::  it shows the week from Sunday's evening to Monday's 05:00, and
-::  tomorrow on the others. By day, the next trip shows from an hour
-::  before leave-by (or before its chain's first start, with no drive
-::  time) until that start, and today otherwise.
+::  when her last trip today ends if that is later, but by 22:00, when
+::  the screen sleeps, and runs to 05:00; it shows the week from
+::  Sunday's evening to Monday's 05:00, and tomorrow on the others. By
+::  day, the next trip shows from an hour before leave-by (or before its
+::  chain's first start, with no drive time) until that start, and
+::  today otherwise.
 ::
 ++  pick-view
   |=  [now=@da tz=@t today=(list occ) chain=(unit (list occ)) leave=(unit @da)]
@@ -272,7 +273,7 @@
   =/  l=@da  (to-local:orr now tz)
   =/  mid=@da  (sub l (mod l ~d1))
   =/  last=@da  (roll today |=([o=occ e=@da] (max e (to-local:orr end.o tz))))
-  =/  eve=@da  (max (add mid ~h18.m30) last)
+  =/  eve=@da  (min (add mid ~h22) (max (add mid ~h18.m30) last))
   =/  dawn=@da  (add mid ~h5)
   ?:  |((lth l dawn) (gte l eve))
     =/  [[* y=@ud] m=@ud [d=@ud *]]  (yore l)
