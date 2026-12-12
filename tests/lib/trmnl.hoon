@@ -548,7 +548,10 @@
     !>((heads (her-day %next (wed ~h17) wednesday `~[gym ballet] ~)))
   ==
 ::  Wednesday at 7:00 in the evening: Thursday has the tutor at 9:00, and
-::  the weekend a recital, Saturday at 4:30 and Sunday at 2:00
+::  the weekend a recital, Saturday at 4:30 and Sunday at 2:00. The
+::  weekend runs from the day after the day ahead to the Sunday on or
+::  after it: Friday's is Saturday and Sunday, Saturday's is Sunday, and
+::  Sunday has none.
 ::
 ++  test-payload-tomorrow-weekend
   =/  sat  |=(t=@dr (ny-at ~2026.12.19 t))
@@ -570,6 +573,12 @@
   =/  empty-with
     |=  os=(list occ)
     (gs:orr (her-day %tomorrow (wed ~h19) os ~ ~) 'empty')
+  =/  weekend-at
+    |=  at=@da
+    ^-  (unit @t)
+    =/  bs=(list json)  (ga:orr (her-day %tomorrow at os ~ ~) 'side')
+    =/  hit  (skim bs |=(b=json =('THIS WEEKEND' (gs:orr b 'k'))))
+    ?~(hit ~ `(gs:orr i.hit 'v'))
   ;:  weld
     %+  expect-eq
       !>(['tomorrow' 'Tomorrow · Thu, Dec 17' 'Tomorrow' '7:00' '' 'Nothing before 9.'])
@@ -593,6 +602,14 @@
     (expect-eq !>('Nothing before 10.') !>((empty-with ~[(oc 'Tutor' (thu ~h10) '' ~ '' '')])))
     (expect-eq !>('') !>((empty-with ~[(oc 'Tutor' (thu ~h8.m59) '' ~ '' '')])))
     (expect-eq !>('Nothing planned.') !>((empty-with ~[(all-day 'Holiday' ~2026.12.17)])))
+    ::  the day ahead Friday, Saturday, then Sunday (from Saturday evening,
+    ::  and before 5:00 Sunday)
+    %+  expect-eq  !>(`(unit @t)``'Recital Sat 4:30 & Sun 2:00')
+    !>((weekend-at (thu ~h19)))
+    %+  expect-eq  !>(`(unit @t)``'Recital Sun 2:00')
+    !>((weekend-at (ny-at ~2026.12.18 ~h19)))
+    (expect-eq !>(`(unit @t)`~) !>((weekend-at (sat ~h19))))
+    (expect-eq !>(`(unit @t)`~) !>((weekend-at (sun ~h4))))
   ==
 ::  Sunday 2026-12-13 at 7:00 in the evening: the week of Monday the 14th.
 ::  Sam drives Max to fencing on Monday; Wednesday is her busiest, with

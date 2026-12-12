@@ -581,15 +581,17 @@
     =/  rows=(list occ)  (timed (add today ~d1))
     ?~  rows  ~
     `(block 'TOMORROW' '' (rap 3 ~[(time-of start.i.rows) ' ' (label i.rows)]))
-  ::  the one-off events on the first Saturday and the first Sunday after
-  ::  day, by title: "Recital Sat 4:30 & Sun 2:00"
+  ::  the one-off events on the weekend days after day, up to the Sunday
+  ::  on or after it, by title: "Recital Sat 4:30 & Sun 2:00". A
+  ::  Saturday has only its Sunday, and a Sunday none.
   ::
   ++  weekend
     |=  day=@da
     ^-  (unit json)
+    =/  sun=@da  ?:(=(0 (wd day)) day (after day 0))
     =/  hits=(list [title=@t when=@t])
       %-  zing
-      %+  turn  (sort ~[(after day 6) (after day 0)] lth)
+      %+  turn  (skip `(list @da)`~[(sub sun ~d1) sun] |=(d=@da (lte d day)))
       |=  d=@da
       %+  turn  (skip (in-order (on-day occs d tz)) |=(o=occ series.o))
       |=  o=occ
