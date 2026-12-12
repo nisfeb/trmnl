@@ -51,14 +51,25 @@ A healthy desk prints nothing. A fault prints once when it starts, `>> "trmnl: <
 
 ## Installing
 
-The desk installs on a ship that runs grubbery and already has the calendar desk (a version with the next-days files) and orrery. Add it through the shell by name and code path, as the other grubbery desks are added:
+The desk installs on a ship that runs grubbery and already has the calendar desk (a version with the next-days files) and orrery. It comes from this repo through the ship's forge, in three steps (`jar` holds a login cookie for the ship):
 
-```bash
-curl -s -b jar -H 'content-type: application/json' -X POST $SHIP/apps/grubbery/desks/add \
-  -d '{"name": "trmnl", "code": "~<publisher>/apps/shell/desks/trmnl.desk/desk/code"}'
-```
+1. Put the repo on the forge, following `main`:
 
-When it lands, approve the roads it asks for on `/apps/grubbery/permits`. Add the calendar's id to the calendar instance's `next.json` (`{"calendars": ["<id>"]}`), fill in `settings.json`, then reload trmnl from the permits page. The TRMNL plugin is a private plugin with the webhook strategy, and `markup/full.liquid` is its markup.
+   ```bash
+   curl -s -b jar -H 'content-type: application/json' -X POST $SHIP/grubbery/forge/api/add \
+     -d '{"name": "trmnl", "repo": "nisfeb/trmnl", "ref": "main"}'
+   ```
+
+2. Add the desk, built from the forge's tree of the repo's `code/`:
+
+   ```bash
+   curl -s -b jar -H 'content-type: application/json' -X POST $SHIP/apps/grubbery/desks/add \
+     -d '{"name": "trmnl", "code": "/apps/forge.git_forge/repos/trmnl.git_repo/data/tree/code"}'
+   ```
+
+3. On `/apps/grubbery/permits`, approve the weir trmnl asks for, then reload trmnl there.
+
+Then add the calendar's id to the calendar instance's `next.json` (`{"calendars": ["<id>"]}`), fill in `settings.json`, and reload trmnl from the permits page again. The TRMNL plugin is a private plugin with the webhook strategy, and `markup/full.liquid` is its markup.
 
 The webhook URL is a secret. Never commit it: `scripts/trmnl.env` is ignored by git so a local copy can live there for `scripts/preview.sh`.
 
