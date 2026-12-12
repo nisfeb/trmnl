@@ -1,5 +1,6 @@
 ::  Unit tests for /lib/trmnl: the calendar's file, which events show,
-::  who drives each leg, which child each is for, and where it is.
+::  who drives each leg, which child each is for, and where it is; the
+::  weather, each view's payload, and its fit under 5 KB.
 ::
 ::    Everyone here is invented. Her ref is person/pat, person/me is Sam
 ::    through the names setting, the children are Ada and Max, Kim is a
@@ -384,5 +385,403 @@
     !>((pick-view (ny-at ~2026.12.20 ~h20) ny ~ ~ ~))
     %+  expect-eq  !>(`view`%tomorrow)
     !>((pick-view (ny-at ~2026.12.19 ~h20) ny ~ ~ ~))
+  ==
+::  ==  the screen
+::
+::  the invented Wednesday 2026-12-16: swim lessons at 9:00 and Ada's
+::  party at 11:00, with no legs, then her afternoon, Max's gymnastics
+::  at 4:00 and Ada's ballet at 4:45, which she drops off and Sam picks
+::  up. The tutor comes at 9:00 Thursday.
+::
+++  thu  |=(t=@dr (ny-at ~2026.12.17 t))
+++  oc
+  |=  [title=@t start=@da place=@t kids=(list @t) drop=@t pick=@t]
+  ^-  occ
+  [(an-ev 'x' title start place) kids drop pick '']
+++  all-day
+  |=  [title=@t day=@da]
+  ^-  occ
+  [['x' title day (add day ~d1) & '' |] ~ '' '' '']
+++  gym
+  (oc 'Gymnastics' (wed ~h16) 'Bluebird Gym, 12 Main St' ~['Max'] 'person/pat' 'person/me')
+++  ballet  (oc 'Ballet' (wed ~h16.m45) 'City Ballet' ~['Ada'] 'person/pat' 'person/me')
+++  tutor   (oc 'Tutor' (thu ~h9) '' ~ '' '')
+++  wednesday
+  ^-  (list occ)
+  :~  (oc 'Swim lessons' (wed ~h9) '' ~ '' '')
+      (oc 'Party' (wed ~h11) '' ~['Ada'] '' '')
+      gym
+      ballet
+      tutor
+  ==
+::  the weather near home, as +weather-of reads it: Wednesday sunny, 71°
+::  with a low of 54°, Thursday partly cloudy, 68° and 52°, and the hour
+::  from 3:00 Wednesday, 74°
+::
+++  home  '-140.00,35.00'
+++  sky-wed
+  ^-  sky
+  :-  ~[[(wed ~h15) (wed ~h16) 74 'Sunny']]
+  :~  [(wed ~h6) & 71 'Sunny' 10]
+      [(wed ~h18) | 54 'Clear' 0]
+      [(thu ~h6) & 68 'Partly Cloudy' 20]
+      [(thu ~h18) | 52 'Mostly Clear' 0]
+  ==
+::  orrery's weather.json for it, at a point, with Wednesday's high as
+::  written there
+::
+++  weather-json
+  |=  [point=@t high=@t]
+  ^-  json
+  %-  jo
+  %+  rap  3
+  :~  '{"point":"'  point  '","api":"https://api.weather.gov",'
+      '"forecast_at":"2026-12-16T10:00:00Z","periods":['
+      '{"start":"2026-12-16T11:00:00Z","end":"2026-12-16T23:00:00Z","day":true,'
+      '"temp":'  high  ',"wind_lo":5,"wind_hi":10,"rain":10,"short":"Sunny"},'
+      '{"start":"2026-12-16T23:00:00Z","end":"2026-12-17T11:00:00Z","day":false,'
+      '"temp":54,"wind_lo":0,"wind_hi":5,"rain":0,"short":"Clear"},'
+      '{"start":"2026-12-17T11:00:00Z","end":"2026-12-17T23:00:00Z","day":true,'
+      '"temp":68,"wind_lo":5,"wind_hi":10,"rain":20,"short":"Partly Cloudy"},'
+      '{"start":"2026-12-17T23:00:00Z","end":"2026-12-18T11:00:00Z","day":false,'
+      '"temp":52,"wind_lo":0,"wind_hi":5,"rain":0,"short":"Mostly Clear"}],'
+      '"hourly":[{"start":"2026-12-16T20:00:00Z","end":"2026-12-16T21:00:00Z",'
+      '"day":true,"temp":74,"wind_lo":5,"wind_hi":5,"rain":0,"short":"Sunny"}],'
+      '"alerts":[{"event":"Wind Advisory"}],"alerts_at":"2026-12-16T10:00:00Z",'
+      '"note":""}'
+  ==
+::  JSON written over several lines, and a payload's plain fields
+::
+++  jl  |=(ts=(list @t) ^-(json (jo (rap 3 ts))))
+++  heads
+  |=  p=json
+  ^-  [@t @t @t @t @t @t]
+  =/  g  |=(k=@t (gs:orr p k))
+  [(g 'view') (g 'head') (g 'label') (g 'at') (g 'allday') (g 'empty')]
+++  side-of  |=(p=json (gj:orr p 'side'))
+++  her-day
+  |=  [=view at=@da os=(list occ) chain=(unit (list occ)) leave=(unit @da)]
+  ^-  json
+  (payload view at ny os 'person/pat' name chain leave `sky-wed `28)
+++  test-payload-today
+  =/  p=json  (her-day %today (wed ~h7.m15) wednesday ~ ~)
+  ::  at 6:15, after the weather service drops the day's period, the
+  ::  hours that are left give the high and the sky
+  =/  late=sky
+    :-  ~[[(wed ~h17) (wed ~h18) 62 'Mostly Sunny'] [(wed ~h18) (wed ~h19) 64 'Clear']]
+    ~[[(wed ~h18) | 54 'Clear' 0]]
+  =/  eve=json  (payload %today (wed ~h18.m15) ny wednesday 'person/pat' name ~ ~ `late ~)
+  =/  noon=json
+    %:  payload  %today  (wed ~h0.m15)  ny
+      ~[(oc 'Lunch' (wed ~h12.m5) '' ~ '' '') (oc 'Owl' (wed ~h0.m30) '' ~ '' '')]
+      'person/pat'  name  ~  ~  ~  `1
+    ==
+  ;:  weld
+    (expect-eq !>(['today' 'Wed, Dec 16' 'Today' '7:15' '' '']) !>((heads p)))
+    %+  expect-eq
+      !>  %-  jl
+          :~  '[{"t":"9:00","e":"Swim lessons","s":"","g":"","o":0},'
+              '{"t":"11:00","e":"Ada · Party","s":"","g":"","o":0},'
+              '{"t":"4:00","e":"Max · Gymnastics","s":"Bluebird Gym",'
+              '"g":"Sam picks up","o":0},'
+              '{"t":"4:45","e":"Ada · Ballet","s":"City Ballet",'
+              '"g":"Sam picks up","o":0}]'
+          ==
+    !>((gj:orr p 'rows'))
+    %+  expect-eq
+      !>  %-  jl
+          :~  '[{"k":"","big":"71°","v":"Sunny · low 54°"},'
+              '{"k":"GROCERY LIST","big":"28","v":"items"},'
+              '{"k":"TOMORROW","big":"","v":"9:00 Tutor"}]'
+          ==
+    !>((side-of p))
+    (expect-eq !>(~) !>((gj:orr p 'banner')))
+    (expect-eq !>(~) !>((gj:orr p 'days')))
+    %+  expect-eq  !>((jo '{"k":"","big":"64°","v":"Mostly Sunny · low 54°"}'))
+    !>((snag 0 (ga:orr eve 'side')))
+    ::  the clock has 12 hours, and a count of one is one item
+    %+  expect-eq  !>(['12:15' `(list @t)`~['12:30' '12:05']])
+    !>([(gs:orr noon 'at') (turn (ga:orr noon 'rows') |=(r=json (gs:orr r 't')))])
+    %+  expect-eq  !>((jo '[{"k":"GROCERY LIST","big":"1","v":"item"}]'))
+    !>((side-of noon))
+  ==
+::  at 3:00, with a 20-minute drive to the gym
+::
+++  test-payload-next
+  =/  leave=(unit @da)  (leave-by (wed ~h16) `~m20)
+  =/  p=json  (her-day %next (wed ~h15) wednesday `~[gym ballet] leave)
+  ;:  weld
+    (expect-eq !>(['next' 'Wed, Dec 16' 'Today' '3:00' '' '']) !>((heads p)))
+    %+  expect-eq
+      !>  %-  jl
+          :~  '{"lead":"LEAVE BY 3:35","who":"Max, then Ada",'
+              '"where":"Bluebird Gym 4:00 · City Ballet 4:45"}'
+          ==
+    !>((gj:orr p 'banner'))
+    %+  expect-eq
+      !>  %-  jl
+          :~  '[{"t":"4:00","e":"Max · Gymnastics","s":"Bluebird Gym",'
+              '"g":"Sam picks up","o":0},'
+              '{"t":"4:45","e":"Ada · Ballet","s":"City Ballet",'
+              '"g":"Sam picks up","o":0}]'
+          ==
+    !>((gj:orr p 'rows'))
+    %+  expect-eq
+      !>  %-  jl
+          :~  '[{"k":"","big":"74°","v":"now · low 54°"},'
+              '{"k":"GROCERY LIST","big":"28","v":"items"},'
+              '{"k":"TOMORROW","big":"","v":"9:00 Tutor"}]'
+          ==
+    !>((side-of p))
+  ==
+++  test-payload-next-no-route
+  =/  p=json  (her-day %next (wed ~h15) wednesday `~[gym ballet] ~)
+  =/  both=occ  (oc 'Dentist' (wed ~h16) '' ~['Ada' 'Max'] '' '')
+  ;:  weld
+    %+  expect-eq  !>((jo '{"lead":"NEXT","who":"4:00 Max · Gymnastics","where":""}'))
+    !>((gj:orr p 'banner'))
+    ::  a trip for both children, with no place
+    %+  expect-eq  !>((jo '{"lead":"LEAVE BY 3:35","who":"Ada & Max","where":"4:00"}'))
+    !>((gj:orr (her-day %next (wed ~h15) ~[both] `~[both] `(wed ~h15.m35)) 'banner'))
+    ::  with nothing left today
+    %+  expect-eq  !>(['next' 'Wed, Dec 16' 'Today' '5:00' '' 'Nothing today.'])
+    !>((heads (her-day %next (wed ~h17) wednesday `~[gym ballet] ~)))
+  ==
+::  Wednesday at 7:00 in the evening: Thursday has the tutor at 9:00, and
+::  the weekend a recital, Saturday at 4:30 and Sunday at 2:00
+::
+++  test-payload-tomorrow-weekend
+  =/  sat  |=(t=@dr (ny-at ~2026.12.19 t))
+  =/  sun  |=(t=@dr (ny-at ~2026.12.20 t))
+  =/  one  |=(o=occ o(series |))
+  =/  os=(list occ)
+    %+  weld  wednesday
+    :~  (one (oc 'Recital' (sun ~h14) 'City Ballet' ~['Ada'] '' ''))
+        (one (oc 'Recital' (sat ~h16.m30) 'City Ballet' ~['Ada'] '' ''))
+        ::  the weekly class is not notable
+        (oc 'Ballet' (sat ~h10) 'City Ballet' ~['Ada'] '' '')
+        ::  nor a one-off the Saturday after
+        (one (oc 'Fair' (ny-at ~2026.12.26 ~h10) '' ~ '' ''))
+    ==
+  =/  p=json  (her-day %tomorrow (wed ~h19) os ~ ~)
+  ::  an overnight period, listed last
+  =/  owl=sky  sky-wed
+  =.  periods.owl  (snoc periods.owl [(thu ~h1) | 50 'Clear' 0])
+  =/  empty-with
+    |=  os=(list occ)
+    (gs:orr (her-day %tomorrow (wed ~h19) os ~ ~) 'empty')
+  ;:  weld
+    %+  expect-eq
+      !>(['tomorrow' 'Tomorrow · Thu, Dec 17' 'Tomorrow' '7:00' '' 'Nothing before 9.'])
+    !>((heads p))
+    %+  expect-eq  !>((jo '[{"t":"9:00","e":"Tutor","s":"","g":"","o":0}]'))
+    !>((gj:orr p 'rows'))
+    %+  expect-eq
+      !>  %-  jl
+          :~  '[{"k":"TOMORROW","big":"68°","v":"Partly Cloudy · low 52°"},'
+              '{"k":"GROCERY LIST","big":"28","v":"items"},'
+              '{"k":"THIS WEEKEND","big":"","v":"Recital Sat 4:30 & Sun 2:00"}]'
+          ==
+    !>((side-of p))
+    ::  before 5:00 Thursday, the day ahead is still Thursday. Its low is
+    ::  the night from 18:00, not the one that began after midnight.
+    %+  expect-eq  !>('Tomorrow · Thu, Dec 17')
+    !>((gs:orr (her-day %tomorrow (thu ~h4.m59) os ~ ~) 'head'))
+    %+  expect-eq  !>((jo '{"k":"TOMORROW","big":"68°","v":"Partly Cloudy · low 52°"}'))
+    !>((snag 0 (ga:orr (payload %tomorrow (thu ~h1) ny ~ 'person/pat' name ~ ~ `owl ~) 'side')))
+    (expect-eq !>('Nothing before 9:30.') !>((empty-with ~[(oc 'Tutor' (thu ~h9.m30) '' ~ '' '')])))
+    (expect-eq !>('Nothing before 10.') !>((empty-with ~[(oc 'Tutor' (thu ~h10) '' ~ '' '')])))
+    (expect-eq !>('') !>((empty-with ~[(oc 'Tutor' (thu ~h8.m59) '' ~ '' '')])))
+    (expect-eq !>('Nothing planned.') !>((empty-with ~[(all-day 'Holiday' ~2026.12.17)])))
+  ==
+::  Sunday 2026-12-13 at 7:00 in the evening: the week of Monday the 14th.
+::  Sam drives Max to fencing on Monday; Wednesday is her busiest, with
+::  four trips. Tuesday's day and Thursday's night bring rain.
+::
+++  test-payload-week
+  =/  day  |=([d=@ud t=@dr] (ny-at (add ~2026.12.13 (mul d ~d1)) t))
+  =/  one  |=(o=occ o(series |))
+  =/  os=(list occ)
+    %+  weld  wednesday
+    :~  (oc 'Fencing' (day 1 ~h17) '' ~['Max'] 'person/me' 'person/me')
+        (all-day 'Holiday' ~2026.12.18)
+        (one (oc 'Recital' (day 7 ~h14) 'City Ballet' ~ '' ''))
+        (one (oc 'Recital' (day 6 ~h16.m30) 'City Ballet' ~ '' ''))
+        ::  the Monday after
+        (oc 'Tutor' (day 8 ~h9) '' ~ '' '')
+    ==
+  =/  wet=sky
+    :-  ~
+    :~  [(day 0 ~h6) & 50 'Sunny' 0]
+        [(day 1 ~h6) & 66 'Sunny' 10]
+        [(day 2 ~h6) & 70 'Showers' 50]
+        [(day 3 ~h6) & 71 'Sunny' 0]
+        [(day 4 ~h6) & 74 'Cloudy' 30]
+        [(day 4 ~h18) | 60 'Rain' 40]
+        [(day 8 ~h6) & 80 'Storms' 90]
+    ==
+  =/  wk
+    |=  [at=@da os=(list occ)]
+    (payload %week at ny os 'person/pat' name ~ ~ `wet `28)
+  =/  p=json  (wk (day 0 ~h19) os)
+  =/  two=occ  (oc 'Fencing' (day 1 ~h17) '' ~['Max'] 'person/me' 'person/kim')
+  =/  dry=json
+    %:  payload  %week  (day 0 ~h19)  ny  ~[two]  'person/pat'  name  ~  ~
+      `[~ ~[[(day 3 ~h6) & 70 'Sunny' 0]]]  ~
+    ==
+  ;:  weld
+    (expect-eq !>(['week' 'Week of Dec 14' 'This week' '7:00' '' '']) !>((heads p)))
+    %+  expect-eq
+      !>  %-  jl
+          :~  '[{"d":"Mon","x":[{"t":"5:00","e":"Max · Fencing","p":"","w":"Sam","o":1}]},'
+              '{"d":"Tue","x":[]},'
+              '{"d":"Wed","x":[{"t":"9:00","e":"Swim lessons","p":"","w":"","o":0},'
+              '{"t":"11:00","e":"Ada · Party","p":"","w":"","o":0},'
+              '{"t":"4:00","e":"Max · Gymnastics","p":"Bluebird Gym","w":"","o":0},'
+              '{"t":"4:45","e":"Ada · Ballet","p":"City Ballet","w":"","o":0}]},'
+              '{"d":"Thu","x":[{"t":"9:00","e":"Tutor","p":"","w":"","o":0}]},'
+              '{"d":"Fri","x":[{"t":"","e":"Holiday","p":"","w":"","o":0}]},'
+              '{"d":"Sat","x":[{"t":"4:30","e":"Recital","p":"City Ballet","w":"","o":0}]},'
+              '{"d":"Sun","x":[{"t":"2:00","e":"Recital","p":"City Ballet","w":"","o":0}]}]'
+          ==
+    !>((gj:orr p 'days'))
+    %+  expect-eq
+      !>  %-  jl
+          :~  '[{"k":"BUSIEST","big":"Wednesday","v":"4 trips"},'
+              '{"k":"GROCERY LIST","big":"28","v":"items"},'
+              '{"k":"WEEK","big":"","v":"66–74° · rain Tue, Thu"}]'
+          ==
+    !>((side-of p))
+    (expect-eq !>(~) !>((gj:orr p 'rows')))
+    ::  Monday before 5:00 is still the week of the 14th
+    (expect-eq !>('Week of Dec 14') !>((gs:orr (wk (day 1 ~h4.m59) os) 'head')))
+    ::  a tie goes to the earlier day, and one trip is one
+    %+  expect-eq  !>((jo '{"k":"BUSIEST","big":"Thursday","v":"1 trip"}'))
+    !>((snag 0 (ga:orr (wk (day 0 ~h19) ~[tutor (oc 'Tutor' (day 5 ~h9) '' ~ '' '')]) 'side')))
+    ::  one day's weather, dry; Sam drops off and Kim picks up
+    %+  expect-eq  !>((jo '[{"k":"WEEK","big":"","v":"70° · dry"}]'))
+    !>((side-of dry))
+    %+  expect-eq  !>('Sam & Kim')
+    !>((gs:orr (snag 0 (ga:orr (snag 0 (ga:orr dry 'days')) 'x')) 'w'))
+  ==
+::  no weather and no grocery count yet
+::
+++  test-payload-missing-blocks
+  =/  bare
+    |=  [=view at=@da os=(list occ)]
+    (side-of (payload view at ny os 'person/pat' name ~ ~ ~ ~))
+  =/  gray=occ  (oc 'Fencing' (ny-at ~2026.12.14 ~h17) '' ~['Max'] 'person/me' '')
+  ;:  weld
+    %+  expect-eq  !>((jo '[{"k":"TOMORROW","big":"","v":"9:00 Tutor"}]'))
+    !>((bare %today (wed ~h7.m15) wednesday))
+    ::  nothing timed tomorrow, nothing on the weekend, no trips that week
+    (expect-eq !>((jo '[]')) !>((bare %today (wed ~h7.m15) ~[(all-day 'Holiday' ~2026.12.17)])))
+    (expect-eq !>((jo '[]')) !>((bare %tomorrow (wed ~h19) wednesday)))
+    (expect-eq !>((jo '[]')) !>((bare %week (ny-at ~2026.12.13 ~h19) ~[gray])))
+    ::  weather with nothing for the day leaves its block out too
+    %+  expect-eq  !>((jo '[{"k":"GROCERY LIST","big":"28","v":"items"}]'))
+    !>((side-of (her-day %tomorrow (ny-at ~2026.12.20 ~h19) ~ ~ ~)))
+  ==
+::  the point is "lat,lon" and home "lon,lat"; New York is far from it
+::
+++  test-weather-far-from-home
+  =/  at  |=(point=@t (weather-of (weather-json point '71') home))
+  ;:  weld
+    (expect-eq !>(`(unit sky)`~) !>((at '40.71,-74.00')))
+    (expect-eq !>(`(unit sky)``sky-wed) !>((at '35.00,-140.00')))
+    ::  0.24° off in each axis is home; 0.26° off in either is not
+    (expect-eq !>(&) !>(?=(^ (at '35.24,-139.76'))))
+    (expect-eq !>(|) !>(?=(^ (at '35.26,-140.00'))))
+    (expect-eq !>(|) !>(?=(^ (at '35.00,-140.26'))))
+    ::  weather turned off, a high that is not a whole number, no home
+    (expect-eq !>(`(unit sky)`~) !>((weather-of (jo '{}') home)))
+    %+  expect-eq  !>(`(unit sky)`~)
+    !>((weather-of (weather-json '35.00,-140.00' '71.5') home))
+    %+  expect-eq  !>(`(unit sky)`~)
+    !>((weather-of (weather-json '35.00,-140.00' '71') ''))
+  ==
+++  test-allday-line
+  ::  the line has titles, with no child's name before them
+  =/  off=occ  (all-day 'Day off' ~2026.12.16)
+  =/  os=(list occ)
+    :~  (all-day 'Holiday' ~2026.12.16)
+        off(kids ~['Max'])
+        (all-day 'Trip' ~2026.12.17)
+        tutor
+    ==
+  =/  p=json  (her-day %today (wed ~h7.m15) os ~ ~)
+  ;:  weld
+    (expect-eq !>('Holiday · Day off') !>((gs:orr p 'allday')))
+    ::  an all-day event is not a row
+    (expect-eq !>((jo '[]')) !>((gj:orr p 'rows')))
+    (expect-eq !>('Nothing today.') !>((gs:orr p 'empty')))
+    (expect-eq !>('Trip') !>((gs:orr (her-day %tomorrow (wed ~h19) os ~ ~) 'allday')))
+  ==
+::  ==  under 5 KB
+::
+::  a week of 7 days of 12 items, the first grays of each day gray, with
+::  titles of n characters and places of 32
+::
+++  stuffed
+  |=  [n=@ud grays=@ud]
+  ^-  json
+  =/  item
+    |=  i=@ud
+    ^-  json
+    =/  gray=?  (lth i grays)
+    %-  pairs:enjs:format
+    :~  ['t' s+'10:00']  ['e' s+(crip (reap n 'e'))]  ['p' s+(crip (reap 32 'p'))]
+        ['w' s+?:(gray 'Sam' '')]  ['o' n+?:(gray ~.1 ~.0)]
+    ==
+  =/  day  |=(d=@t (pairs:enjs:format ~[['d' s+d] ['x' a+(turn (gulf 0 11) item)]]))
+  %-  pairs:enjs:format
+  :~  ['view' s+'week']  ['head' s+'Week of Dec 14']
+      ['days' a+(turn `(list @t)`~['Mon' 'Tue' 'Wed' 'Thu' 'Fri' 'Sat' 'Sun'] day)]
+  ==
+::  what is left after shedding: its size, whether any place is, how
+::  many gray and plain items, and the longest title
+::
+++  left
+  |=  j=json
+  ^-  [size=@ud places=? gray=@ud plain=@ud longest=@ud]
+  =/  xs=(list json)  (zing (turn (ga:orr j 'days') |=(d=json (ga:orr d 'x'))))
+  =/  o  |=(i=json (gj:orr i 'o'))
+  :*  (met 3 (en:json:html j))
+      (lien xs |=(i=json !=(~ (gj:orr i 'p'))))
+      (lent (skim xs |=(i=json =(n+~.1 (o i)))))
+      (lent (skim xs |=(i=json =(n+~.0 (o i)))))
+      (roll (turn xs |=(i=json (lent (tuba (trip (gs:orr i 'e')))))) max)
+  ==
+++  test-shed-order
+  =/  fit  |=([n=@ud grays=@ud] (left (shed (stuffed n grays) 4.800)))
+  =/  light  (fit 10 4)
+  =/  heavier  (fit 40 6)
+  =/  heaviest  (fit 100 6)
+  ::  past every step, the plain items stay, over the limit
+  =/  over  (left (shed (stuffed 200 0) 4.800))
+  =/  gray=occ  (oc 'Fencing' (wed ~h17) 'Bluebird Gym' ~['Max'] 'person/me' '')
+  =/  day=json  (her-day %today (wed ~h7.m15) [gray wednesday] ~ ~)
+  ;:  weld
+    ::  each is over the limit before
+    (expect-eq !>(&) !>((gth size:(left (stuffed 10 4)) 4.800)))
+    (expect-eq !>([| 28 56 10]) !>(+.light))
+    (expect-eq !>([| 0 42 40]) !>(+.heavier))
+    (expect-eq !>([| 0 42 24]) !>(+.heaviest))
+    %+  expect-eq  !>(&)
+    !>(&((lte size.light 4.800) (lte size.heavier 4.800) (lte size.heaviest 4.800)))
+    (expect-eq !>([| 0 84 24]) !>(+.over))
+    (expect-eq !>(&) !>((gth size.over 4.800)))
+    ::  a payload that fits, to the byte, is left as it is
+    %+  expect-eq  !>((stuffed 10 4))
+    !>((shed (stuffed 10 4) size:(left (stuffed 10 4))))
+    ::  a day's rows lose their places, then the gray row
+    %+  expect-eq
+      !>  %-  jl
+          :~  '[{"t":"9:00","e":"Swim lessons","g":"","o":0},'
+              '{"t":"11:00","e":"Ada · Party","g":"","o":0},'
+              '{"t":"4:00","e":"Max · Gymnastics","g":"Sam picks up","o":0},'
+              '{"t":"4:45","e":"Ada · Ballet","g":"Sam picks up","o":0}]'
+          ==
+    !>((gj:orr (shed day 10) 'rows'))
   ==
 --
