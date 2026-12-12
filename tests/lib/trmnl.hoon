@@ -508,6 +508,40 @@
     %+  expect-eq  !>((jo '[{"k":"GROCERY LIST","big":"1","v":"item"}]'))
     !>((side-of noon))
   ==
+::  a busy Wednesday of hour-long rows, with a camp from 7:00 to 3:00.
+::  Past five rows, the rows that have ended go, the earliest first and
+::  only as many as it takes; a row that has not ended always stays.
+::
+++  test-payload-today-busy
+  =/  at  |=([title=@t t=@dr] (oc title (wed t) '' ~ '' ''))
+  =/  camp=occ  (at 'Camp' ~h7)
+  =.  end.camp  (wed ~h15)
+  =/  shown
+    |=  [now=@da os=(list occ)]
+    ^-  (list @t)
+    (turn (ga:orr (her-day %today now os ~ ~) 'rows') |=(r=json (gs:orr r 'e')))
+  =/  six=(list occ)
+    ~[camp (at 'A' ~h8) (at 'D' ~h14.m30) (at 'E' ~h16) (at 'F' ~h17) (at 'G' ~h18)]
+  =/  seven=(list occ)
+    ~[camp (at 'A' ~h8) (at 'B' ~h9) (at 'C' ~h13) (at 'D' ~h14.m30) (at 'E' ~h16) (at 'F' ~h17)]
+  ;:  weld
+    ::  in the morning nothing has ended, and all seven stay
+    %+  expect-eq  !>(`(list @t)`~['Camp' 'A' 'B' 'C' 'D' 'E' 'F'])
+    !>((shown (wed ~h7.m15) seven))
+    ::  at 2:00 A, B and C have ended; two go, A and B, and the camp,
+    ::  still on, stays ahead of C
+    %+  expect-eq  !>(`(list @t)`~['Camp' 'C' 'D' 'E' 'F'])
+    !>((shown (wed ~h14) seven))
+    ::  of six, A goes as it ends at 9:00, and not a minute before
+    (expect-eq !>(`(list @t)`~['Camp' 'D' 'E' 'F' 'G']) !>((shown (wed ~h9) six)))
+    %+  expect-eq  !>(`(list @t)`~['Camp' 'A' 'D' 'E' 'F' 'G'])
+    !>((shown (wed ~h8.m59) six))
+    ::  five rows stay whole, ended or not
+    (expect-eq !>(`(list @t)`~['Camp' 'A' 'D' 'E' 'F']) !>((shown (wed ~h14) (scag 5 six))))
+    ::  and the next view still shows only what is to start
+    %+  expect-eq  !>(`(list @t)`~['D' 'E' 'F'])
+    !>((turn (ga:orr (her-day %next (wed ~h14) seven ~ ~) 'rows') |=(r=json (gs:orr r 'e'))))
+  ==
 ::  at 3:00, with a 20-minute drive to the gym
 ::
 ++  test-payload-next

@@ -438,9 +438,21 @@
   ::
   ++  today-view
     ^-  (list [@t json])
-    =/  rows=(list occ)  (timed today)
+    =/  rows=(list occ)  (fewer (timed today))
     %+  weld  (day-fields 'Today' (dated today) today rows ?~(rows 'Nothing today.' ''))
     ~[(side ~[(sky-block '' today) groceries-block tomorrow-block])]
+  ::  past five rows, the rows that have ended (at or before now) go,
+  ::  the earliest first, until five are left; a row that has not
+  ::  ended always stays, however many that leaves
+  ::
+  ++  fewer
+    |=  rows=(list occ)
+    ^-  (list occ)
+    =/  over=@ud  (sub (max 5 (lent rows)) 5)
+    |-
+    ?~  rows  ~
+    ?:  &(!=(0 over) (lte end.i.rows now))  $(rows t.rows, over (dec over))
+    [i.rows $(rows t.rows)]
   ::  next: the banner, then today's events still to start, the
   ::  temperature now, the count and tomorrow's first
   ::
