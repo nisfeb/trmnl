@@ -8,11 +8,13 @@
 # Captures the ship's console (the tmux pane of the pier's king) while
 # trmnl
 #   reload       is reloaded: no trmnl line;
-#   refuse       loses /sys/behn/ and is reloaded: no trmnl line, and at
-#                most one line about it, the kernel's for the app it parks
-#                ("grubbery: <app> is parked: ..."), naming the permits
-#                page. The tick waits on the timer, so with the tick in
-#                place that line is there;
+#   refuse       loses /sys/behn/ and is reloaded: no trmnl line, and
+#                exactly one line about it, the kernel's for the tick it
+#                parks, naming the permits page. A kernel with the quiet
+#                console says "grubbery: <app> is parked: ..."; the pinned
+#                kernel (817909022ab9) prints "BANG file <...>/tick.sig"
+#                and the tick's own reason after it, which names the road
+#                and the permits page;
 #   grant        gets it back and is reloaded: no trmnl line;
 #   refuse-web   loses /sys/eyre/ and is reloaded. Nothing parks on that
 #                road, so the kernel says nothing and the one line is
@@ -68,7 +70,11 @@ joined = {k: ''.join(v) for k, v in seg.items()}
 # style (a %trmnl-... noun, a "%trmnl ..." tape) that a change might
 # bring in
 mine = lambda s: re.findall(r'>+ +"trmnl: [^"]*|%trmnl[-: ][^\]"]{0,80}', joined.get(s, ''))
-parked = lambda s: [x for x in re.findall(r'>+ +"grubbery: [^"]*is parked[^"]*', joined.get(s, '')) if 'trmnl' in x]
+# the kernel's line for a parked trmnl fiber: the quiet console's, or
+# the pinned kernel's bang on the grub. Either is followed or carried by
+# the reason, which names the permits page
+parked = lambda s: [x for x in re.findall(r'>+ +"grubbery: [^"]*is parked[^"]*|>+ +"BANG file [^"]*', joined.get(s, '')) if 'trmnl' in x]
+named = lambda s: 'permits' in joined.get(s, '').lower()
 fails = []
 def check(name, ok, detail=''):
     print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ': ' + str(detail)[:400]))
@@ -76,9 +82,8 @@ def check(name, ok, detail=''):
 check('reload: trmnl prints nothing', not mine('reload'), mine('reload'))
 p = parked('refuse')
 check('refuse: trmnl adds no line of its own', not mine('refuse'), mine('refuse'))
-check('refuse: at most one line about it, the kernel\'s for the parked app', len(p) <= 1, p)
-check('refuse: that line names the permits page', all('permits' in x.lower() for x in p), p)
-print('     refuse: the kernel\'s parked line: %s' % ('there' if p else 'none (no fiber waits on the timer)'))
+check('refuse: exactly one line about it, the kernel\'s for the parked tick', len(p) == 1, p)
+check('refuse: it names the permits page', named('refuse'), p)
 check('grant: trmnl prints nothing', not mine('grant'), mine('grant'))
 w = mine('refuseweb')
 check('refuse-web: nothing parks, so the kernel says nothing', not parked('refuseweb'), parked('refuseweb'))
@@ -86,7 +91,7 @@ check('refuse-web: exactly one line, trmnl\'s, naming the road and the permits p
       len(w) == 1 and '/sys/eyre/' in w[0] and 'permits' in w[0].lower(), w)
 check('grant-web: trmnl prints nothing', not mine('grantweb'), mine('grantweb'))
 print('--- not trmnl\'s (kernel, vanes, other apps):')
-noise = [('the parked app line', r'"grubbery: [^"]*is parked'), ('%sand-applied', r'%sand-applied'), ('%desk-instance-reloaded', r'%desk-instance-reloaded'),
+noise = [('the parked app line', r'"grubbery: [^"]*is parked|"BANG file'), ('%sand-applied', r'%sand-applied'), ('%desk-instance-reloaded', r'%desk-instance-reloaded'),
          ('%fiber-crash', r'%fiber-crash'), ('BANG nexus', r'BANG nexus'), ('eyre binding', r'replacing existing binding'),
          ('desk source unreachable', r'%desk-source-unreachable'), ('veto nouns (an older kernel)', r'%weir-veto-at|%process-dart-vetoed|%sand-applying')]
 for s in ('reload', 'refuse', 'grant', 'refuseweb', 'grantweb'):
