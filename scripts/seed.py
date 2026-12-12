@@ -30,7 +30,7 @@ happened, --suffix gives the household new ids (person/pat-S and so on;
 person/me and place/home keep theirs), and settings.json's her follows.
 Never point this at a real ship.
 """
-import argparse, datetime, json, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, datetime, json, re, sys, time, urllib.error, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 
 CAL = '/apps/shell/desks/calendar.desk/desk/data/calendar.calendar_app'
@@ -132,7 +132,7 @@ def seed_calendar(ship, day, zone):
                            {'calendars': ids + [CAL_ID]})
         print(f'calendar: next.json lists {ids + [CAL_ID]}: {st}')
     for _ in range(30):
-        st, f = ship.req('GET', f'{"/grubbery/api/peek"}{CAL}/next/{CAL_ID}.json')
+        st, f = ship.req('GET', f'/grubbery/api/peek{CAL}/next/{CAL_ID}.json')
         if st == 200 and isinstance(f, dict) and len(f.get('events', [])) >= 5:
             print(f'calendar: next/{CAL_ID}.json has {len(f["events"])} events, zone {f.get("zone")}')
             return
@@ -218,6 +218,8 @@ def main():
         day = local.date() + datetime.timedelta(days=0 if (local.hour, local.minute) < (18, 30) else 1)
     print(f'seed: the invented Wednesday on {day} ({day.strftime("%A")}) in {a.zone}')
     ship = Ship(a.base, a.jar)
+    if not re.match(r'https?://(localhost|127\.0\.0\.1)(:\d+)?$', ship.base):
+        sys.exit('seed: refusing a non-local ship; this is for fake fleet ships only')
     # orrery first: its calendar import then finds each body by its uid
     seed_orrery(ship, a.zone, a.fillers, a.suffix)
     seed_calendar(ship, day, a.zone)
