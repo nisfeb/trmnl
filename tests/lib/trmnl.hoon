@@ -82,6 +82,25 @@
   |=  [drop=@t pick=@t]
   ^-  occ
   [(an-ev 'x' 'Ballet' ~2026.12.16..21.00.00 '') ~ drop pick '']
+::  a wall clock time in New York as an instant: on Wednesday
+::  2026-12-16, or on the day given
+::
+++  ny-at  |=([day=@da t=@dr] ^-(@da (to-utc:orr (add day t) ny)))
+++  wed  |=(t=@dr (ny-at ~2026.12.16 t))
+::  an hour-long trip of hers, starting at an instant
+::
+++  trip-at
+  |=  start=@da
+  ^-  occ
+  [(an-ev 'x' 'Ballet' start '') ~ 'person/pat' '' '']
+::  the view at an instant, with her 4:00 Wednesday trip the next chain
+::  and today's only trip, leaving by the time given
+::
+++  view-at
+  |=  [at=@da leave=(unit @da)]
+  ^-  view
+  =/  four=occ  (trip-at (wed ~h16))
+  (pick-view at ny ~[four] `~[four] leave)
 ::  ==  the calendar's file
 ::
 ++  test-parse-next
@@ -249,5 +268,106 @@
     (expect-eq !>(&) !>((visible (an-ev 'g' 'Gymnastics' at '') hid)))
     ::  a hidden title as pasted from the calendar, case and spaces kept
     (expect-eq !>(|) !>((visible (an-ev 'g' 'gym' at '') (sy ~['Gym ']))))
+  ==
+::  ==  which day, which chain, which view
+::
+::  a two-day all-day event, the end exclusive, and a 23:30 Wednesday
+::  trip, which is Thursday in UTC
+::
+++  test-on-day
+  =/  hol=occ  (trip-at ~2026.12.16)
+  =.  hol  hol(allday &, end ~2026.12.18)
+  =/  late=occ  (trip-at (wed ~h23.m30))
+  =/  os=(list occ)  ~[hol late]
+  ;:  weld
+    (expect-eq !>(`(list occ)`~[hol late]) !>((on-day os ~2026.12.16 ny)))
+    (expect-eq !>(`(list occ)`~[hol]) !>((on-day os ~2026.12.17 ny)))
+    (expect-eq !>(`(list occ)`~) !>((on-day os ~2026.12.18 ny)))
+    (expect-eq !>(`(list occ)`~) !>((on-day os ~2026.12.15 ny)))
+  ==
+::  her trips are the timed ones whose row is not gray
+::
+++  test-trips
+  =/  hers=occ  (with-legs 'person/pat' '')
+  =/  gray=occ  (with-legs 'person/me' '')
+  =/  day=occ  hers(allday &)
+  %+  expect-eq  !>(`(list occ)`~[hers])
+  !>((trips ~[gray hers day] 'person/pat' name))
+::  each list is a chain's starts, given in any order
+::
+++  test-chains-90
+  =/  starts
+    |=  ts=(list @dr)
+    ^-  (list (list @da))
+    %+  turn  (chains (turn ts |=(t=@dr (trip-at (wed t)))))
+    |=(c=(list occ) (turn c |=(o=occ start.o)))
+  ;:  weld
+    %+  expect-eq  !>(`(list (list @da))`~[~[(wed ~h16) (wed ~h16.m45)]])
+    !>((starts ~[~h16 ~h16.m45]))
+    %+  expect-eq  !>(`(list (list @da))`~[~[(wed ~h16) (wed ~h17.m30)]])
+    !>((starts ~[~h17.m30 ~h16]))
+    %+  expect-eq  !>(`(list (list @da))`~[~[(wed ~h16)] ~[(wed ~h17.m31)]])
+    !>((starts ~[~h16 ~h17.m31]))
+    (expect-eq !>(`(list (list @da))`~) !>((starts ~)))
+  ==
+++  test-leave-by
+  ;:  weld
+    (expect-eq !>(`(unit @da)``(wed ~h15.m35)) !>((leave-by (wed ~h16) `~m20)))
+    (expect-eq !>(`(unit @da)`~) !>((leave-by (wed ~h16) ~)))
+  ==
+::  at 4:10 the 4:00 chain, with its 4:45, has begun
+::
+++  test-next-chain-skips-started
+  =/  ts=(list occ)  (turn ~[~h16 ~h16.m45 ~h19] |=(t=@dr (trip-at (wed t))))
+  ;:  weld
+    %+  expect-eq  !>(`(unit (list occ))``~[(trip-at (wed ~h19))])
+    !>((next-chain ts (wed ~h16.m10)))
+    %+  expect-eq  !>(`(unit (list occ))``~[(trip-at (wed ~h16)) (trip-at (wed ~h16.m45))])
+    !>((next-chain ts (wed ~h15)))
+    (expect-eq !>(`(unit (list occ))`~) !>((next-chain ts (wed ~h19))))
+  ==
+++  test-view-morning
+  (expect-eq !>(`view`%today) !>((view-at (wed ~h7.m15) `(wed ~h15.m35))))
+::  the banner runs from an hour before leave-by until the trip starts
+::
+++  test-view-banner
+  =/  leave=(unit @da)  `(wed ~h15.m35)
+  ;:  weld
+    (expect-eq !>(`view`%today) !>((view-at (wed ~h14.m34) leave)))
+    (expect-eq !>(`view`%next) !>((view-at (wed ~h14.m35) leave)))
+    (expect-eq !>(`view`%next) !>((view-at (wed ~h15.m59) leave)))
+    (expect-eq !>(`view`%today) !>((view-at (wed ~h16) leave)))
+  ==
+::  with no drive time, an hour before the trip itself
+::
+++  test-view-banner-no-route
+  ;:  weld
+    (expect-eq !>(`view`%today) !>((view-at (wed ~h14.m59) ~)))
+    (expect-eq !>(`view`%next) !>((view-at (wed ~h15) ~)))
+  ==
+::  her last trip, listed first, ends at 19:00
+::
+++  test-view-evening
+  =/  late=(list occ)  ~[(trip-at (wed ~h18)) (trip-at (wed ~h16))]
+  =/  thu  |=(t=@dr (ny-at ~2026.12.17 t))
+  ;:  weld
+    (expect-eq !>(`view`%today) !>((pick-view (wed ~h18.m29) ny ~ ~ ~)))
+    (expect-eq !>(`view`%tomorrow) !>((pick-view (wed ~h18.m30) ny ~ ~ ~)))
+    (expect-eq !>(`view`%today) !>((pick-view (wed ~h18.m30) ny late ~ ~)))
+    (expect-eq !>(`view`%tomorrow) !>((pick-view (wed ~h19) ny late ~ ~)))
+    (expect-eq !>(`view`%tomorrow) !>((pick-view (thu ~h4.m59) ny ~ ~ ~)))
+    (expect-eq !>(`view`%today) !>((pick-view (thu ~h5) ny ~ ~ ~)))
+  ==
+::  Sunday 2026-12-20 and Monday 2026-12-21
+::
+++  test-view-sunday
+  =/  sun  |=(t=@dr (ny-at ~2026.12.20 t))
+  =/  mon  |=(t=@dr (ny-at ~2026.12.21 t))
+  ;:  weld
+    (expect-eq !>(`view`%week) !>((pick-view (sun ~h18.m30) ny ~ ~ ~)))
+    (expect-eq !>(`view`%week) !>((pick-view (mon ~h4.m59) ny ~ ~ ~)))
+    (expect-eq !>(`view`%today) !>((pick-view (mon ~h5) ny ~ ~ ~)))
+    (expect-eq !>(`view`%tomorrow) !>((pick-view (sun ~h4.m59) ny ~ ~ ~)))
+    (expect-eq !>(`view`%tomorrow) !>((pick-view (mon ~h18.m30) ny ~ ~ ~)))
   ==
 --

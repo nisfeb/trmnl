@@ -1,7 +1,9 @@
 ::  trmnl: the family screen's rows. The calendar's file of the next 8
 ::  days, which of its events show, and for each one: who drives each
 ::  leg, which child it is for, and where it is. Orrery's bodies answer
-::  those, through the copied arms in trmnl-orrery.
+::  those, through the copied arms in trmnl-orrery. Then which events
+::  fall on a day, her trips and their chains, when to leave, and which
+::  view the hour gets.
 ::
 ::    Pure: the tick (the desk's nexus) reads the files and bodies and
 ::    hands them in.
@@ -16,6 +18,7 @@
 +$  next  [from=@da to=@da zone=@t evs=(list ev)]
 +$  who   [name=@t child=?]                       ::  first word of the body's name
 +$  occ   [ev kids=(list @t) drop=@t pick=@t spot=@t]  ::  spot "lon,lat" or ''
++$  view  ?(%today %next %tomorrow %week)
 ::  the attributes read here that orrery folds a row per value
 ::
 ++  multi  ^-  (set @t)  (sy ~['drop-off' 'pick-up' 'participants' 'sphere'])
@@ -192,4 +195,82 @@
   =/  t=tape  (trip place)
   =/  head=tape  (scag (fall (find "," t) (lent t)) t)
   (crip (tufa (scag 32 (tuba (trim-tape:orr head)))))
+::  +on-day: the occurrences on a local date, day its wall clock
+::  midnight. A timed one is on the local date of its start; an all-day
+::  one on each date from its start up to its end.
+::
+++  on-day
+  |=  [occs=(list occ) day=@da tz=@t]
+  ^-  (list occ)
+  =/  d=@da  (sub day (mod day ~d1))
+  %+  skim  occs
+  |=  o=occ
+  ?:  allday.o  &((lte start.o d) (lth d end.o))
+  =/  at=@da  (to-local:orr start.o tz)
+  =(d (sub at (mod at ~d1)))
+::  +trips: her trips, the timed occurrences whose row is not gray
+::
+++  trips
+  |=  [occs=(list occ) her=@t name=$-(@t @t)]
+  ^-  (list occ)
+  (skim occs |=(o=occ &(!allday.o !gray:(legs o her name))))
+::  +chains: the trips by start, a trip that starts at most 90 minutes
+::  after the one before it in the same chain
+::
+++  chains
+  |=  trips=(list occ)
+  ^-  (list (list occ))
+  =/  by=(list occ)  (sort trips |=([a=occ b=occ] (lth start.a start.b)))
+  =|  out=(list (list occ))
+  =|  cur=(list occ)                              ::  newest first
+  |-
+  =/  done  ?~(cur out [(flop cur) out])
+  ?~  by  (flop done)
+  ?:  &(?=(^ cur) (lte start.i.by (add start.i.cur ~m90)))
+    $(by t.by, cur [i.by cur])
+  $(by t.by, out done, cur ~[i.by])
+::  +next-chain: the first chain whose first trip starts after now. One
+::  that has begun is past, its later trips with it.
+::
+++  next-chain
+  |=  [trips=(list occ) now=@da]
+  ^-  (unit (list occ))
+  =/  cs=(list (list occ))  (chains trips)
+  |-
+  ?~  cs  ~
+  ?:  &(?=(^ i.cs) (gth start.i.i.cs now))  `i.cs
+  $(cs t.cs)
+::  +leave-by: when to leave for a first start, with 5 minutes to
+::  spare, or ~ with no drive time
+::
+++  leave-by
+  |=  [first=@da drive=(unit @dr)]
+  ^-  (unit @da)
+  ?~  drive  ~
+  `(sub (sub first u.drive) ~m5)
+::  +pick-view: the view for the hour. The evening starts at 18:30, or
+::  when her last trip today ends if that is later, and runs to 05:00;
+::  it shows the week from Sunday's evening to Monday's 05:00, and
+::  tomorrow on the others. By day, the next trip shows from an hour
+::  before leave-by (or before its chain's first start, with no drive
+::  time) until that start, and today otherwise.
+::
+++  pick-view
+  |=  [now=@da tz=@t today=(list occ) chain=(unit (list occ)) leave=(unit @da)]
+  ^-  view
+  =/  l=@da  (to-local:orr now tz)
+  =/  mid=@da  (sub l (mod l ~d1))
+  =/  last=@da  (roll today |=([o=occ e=@da] (max e (to-local:orr end.o tz))))
+  =/  eve=@da  (max (add mid ~h18.m30) last)
+  =/  dawn=@da  (add mid ~h5)
+  ?:  |((lth l dawn) (gte l eve))
+    =/  [[* y=@ud] m=@ud [d=@ud *]]  (yore l)
+    =/  wd=@ud  (dow:orr y m d)
+    ?:  |(&(=(0 wd) (gte l eve)) &(=(1 wd) (lth l dawn)))  %week
+    %tomorrow
+  ?~  chain  %today
+  ?~  u.chain  %today
+  =/  first=@da  start.i.u.chain
+  ?:  &((lte (sub (fall leave first) ~h1) now) (lth now first))  %next
+  %today
 --
