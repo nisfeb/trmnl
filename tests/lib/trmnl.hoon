@@ -457,7 +457,7 @@
   |=  p=json
   ^-  [@t @t @t @t @t @t]
   =/  g  |=(k=@t (gs:orr p k))
-  [(g 'view') (g 'head') (g 'label') (g 'at') (g 'allday') (g 'empty')]
+  [(g 'view') (g 'head') (g 'label') (g 'at') (g 'allday') (g 'none')]
 ++  side-of  |=(p=json (gj:orr p 'side'))
 ++  her-day
   |=  [=view at=@da os=(list occ) chain=(unit (list occ)) leave=(unit @da)]
@@ -572,7 +572,7 @@
   =.  periods.owl  (snoc periods.owl [(thu ~h1) | 50 'Clear' 0])
   =/  empty-with
     |=  os=(list occ)
-    (gs:orr (her-day %tomorrow (wed ~h19) os ~ ~) 'empty')
+    (gs:orr (her-day %tomorrow (wed ~h19) os ~ ~) 'none')
   =/  weekend-at
     |=  at=@da
     ^-  (unit @t)
@@ -731,7 +731,7 @@
     (expect-eq !>('Holiday · Day off') !>((gs:orr p 'allday')))
     ::  an all-day event is not a row
     (expect-eq !>((jo '[]')) !>((gj:orr p 'rows')))
-    (expect-eq !>('Nothing today.') !>((gs:orr p 'empty')))
+    (expect-eq !>('Nothing today.') !>((gs:orr p 'none')))
     (expect-eq !>('Trip') !>((gs:orr (her-day %tomorrow (wed ~h19) os ~ ~) 'allday')))
   ==
 ::  ==  under 5 KB

@@ -408,7 +408,7 @@
 ::  +payload: the merge variables the markup draws, for a view at now.
 ::  Every view has view, head, label (the footer's), at (the tick's
 ::  time), allday and side, a list of blocks {k, big, v}; a block with
-::  nothing to say is left out. The day views add rows and empty, the
+::  nothing to say is left out. The day views add rows and none, the
 ::  next view its banner, and the week its days.
 ::
 ++  payload
@@ -477,7 +477,7 @@
         ['label' s+foot]
         ['allday' s+(joined sep (turn all |=(o=occ title.o)))]
         ['rows' a+(turn rows row)]
-        ['empty' s+empty]
+        ['none' s+empty]
     ==
   ++  side
     |=  bs=(list (unit json))

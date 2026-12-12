@@ -1,0 +1,9 @@
+{"view":"week","head":"Week of Dec 14","label":"This week","at":"7:00","allday":"",
+"days":[{"d":"Mon","x":[]},
+{"d":"Tue","x":[{"t":"9:00","e":"Tutor","w":"","o":0}]},
+{"d":"Wed","x":[{"t":"9:00","e":"Swim lessons","w":"","o":0},{"t":"11:00","e":"Ada · Party","w":"","o":0},{"t":"4:00","e":"Max · Gymnastics","w":"","o":0},{"t":"4:45","e":"Ada · Ballet","w":"","o":0}]},
+{"d":"Thu","x":[{"t":"9:00","e":"Tutor","w":"","o":0}]},
+{"d":"Fri","x":[{"t":"","e":"Holiday","w":"","o":0}]},
+{"d":"Sat","x":[{"t":"4:30","e":"Recital Dress Rehearsal","w":"","o":0}]},
+{"d":"Sun","x":[{"t":"2:00","e":"Recital","w":"","o":0}]}],
+"side":[{"k":"BUSIEST","big":"Wednesday","v":"4 trips"},{"k":"GROCERY LIST","big":"28","v":"items"},{"k":"WEEK","big":"","v":"66–74° · rain Tue, Thu"}]}
