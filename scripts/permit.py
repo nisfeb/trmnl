@@ -13,9 +13,11 @@ shell's consent instead: POST /apps/grubbery/permits approve-weir, with
 spelled as in the app's weir.json), plus or minus the one. grant-all grants
 the app's whole weir.json. reload is POST /apps/grubbery/permits/reload.
 banged prints the paths banged under the instance (GET /grubbery/api/bang),
-or "unreadable". Exits 1 when the ship does not take a step.
+or "unreadable". Exits 1 when the ship does not take a step. It
+refuses any base URL that is not localhost, as it is for fake fleet
+ships only.
 """
-import json, subprocess, sys
+import json, re, subprocess, sys
 import kernel
 
 
@@ -30,6 +32,8 @@ def curl(base, jar, path, body=None):
 
 def main():
     base, jar, op = sys.argv[1].rstrip('/'), sys.argv[2], sys.argv[3]
+    if not re.match(r'https?://(localhost|127\.0\.0\.1)(:\d+)?$', base):
+        sys.exit('permit: refusing a non-local ship; this is for fake fleet ships only')
     app = kernel.app(base, jar)
     if op == 'reload':
         st, _ = curl(base, jar, '/apps/grubbery/permits/reload', {'app': app})
