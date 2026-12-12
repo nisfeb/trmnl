@@ -397,7 +397,7 @@
 ::  and a post when it differs from the last one sent. The footer's time
 ::  moves each tick, so a good tick posts, four an hour; the compare
 ::  stops a second post in the same minute, as after a restart. Gives
-::  the faults, and the payload when TRMNL took it.
+::  the faults, and the payload when TRMNL took it (any 2xx answer).
 ::
 ++  draw
   |=  [now=@da cfg=json last=json fs=(map @t json)]
@@ -496,7 +496,7 @@
     %^  fetch  %webhook  ~s30
     :^  %'POST'  webhook  ~[['content-type' 'application/json']]
     `(as-octs:mimes:html (en:json:html (pairs:enjs:format ~[['merge_variables' p]])))
-  ?:  =(200 status)  (pure:m (clear fs 'webhook') `p)
+  ?:  &((gte status 200) (lth status 300))  (pure:m (clear fs 'webhook') `p)
   %-  pure:m  :_  ~
   %:  raise  fs  now  'webhook'
     "TRMNL answered {(answer status)}, so the screen was not updated"
