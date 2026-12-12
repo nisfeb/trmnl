@@ -244,6 +244,9 @@
     (expect-eq !>('Ada · Ballet') !>((label o(kids `(list @t)`~['Ada']))))
     (expect-eq !>('Ballet') !>((label o(kids `(list @t)`~['Ada' 'Max']))))
     (expect-eq !>('Ballet') !>((label o)))
+    ::  the week's items join them with a space
+    (expect-eq !>('Ada Ballet') !>((label-by o(kids `(list @t)`~['Ada']) ' ')))
+    (expect-eq !>('Ada ballet') !>((label-by o(kids `(list @t)`~['Ada'], title 'Ada ballet') ' ')))
   ==
 ++  test-label-no-double-name
   =/  o=occ  (with-legs '' '')
@@ -647,16 +650,19 @@
       `[~ ~[[(day 3 ~h6) & 70 'Sunny' 0]]]  ~
     ==
   ;:  weld
-    (expect-eq !>(['week' 'Week of Dec 14' 'This week' '7:00' '' '']) !>((heads p)))
+    ::  the footer's time names the day, so a stale week says so
+    (expect-eq !>(['week' 'Week of Dec 14' 'This week' 'Sun 7:00' '' '']) !>((heads p)))
+    ::  an item joins the child and the title with a space, and only a
+    ::  one-off carries its place
     %+  expect-eq
       !>  %-  jl
-          :~  '[{"d":"Mon","x":[{"t":"5:00","e":"Max · Fencing","p":"","w":"Sam","o":1}]},'
+          :~  '[{"d":"Mon","x":[{"t":"5:00","e":"Max Fencing","w":"Sam","o":1}]},'
               '{"d":"Tue","x":[]},'
-              '{"d":"Wed","x":[{"t":"9:00","e":"Swim lessons","p":"","w":"","o":0},'
-              '{"t":"11:00","e":"Ada · Party","p":"","w":"","o":0},'
-              '{"t":"4:00","e":"Max · Gymnastics","p":"Bluebird Gym","w":"","o":0},'
-              '{"t":"4:45","e":"Ada · Ballet","p":"City Ballet","w":"","o":0}]},'
-              '{"d":"Thu","x":[{"t":"9:00","e":"Tutor","p":"","w":"","o":0}]},'
+              '{"d":"Wed","x":[{"t":"9:00","e":"Swim lessons","w":"","o":0},'
+              '{"t":"11:00","e":"Ada Party","w":"","o":0},'
+              '{"t":"4:00","e":"Max Gymnastics","w":"","o":0},'
+              '{"t":"4:45","e":"Ada Ballet","w":"","o":0}]},'
+              '{"d":"Thu","x":[{"t":"9:00","e":"Tutor","w":"","o":0}]},'
               '{"d":"Fri","x":[{"t":"","e":"Holiday","p":"","w":"","o":0}]},'
               '{"d":"Sat","x":[{"t":"4:30","e":"Recital","p":"City Ballet","w":"","o":0}]},'
               '{"d":"Sun","x":[{"t":"2:00","e":"Recital","p":"City Ballet","w":"","o":0}]}]'
@@ -670,8 +676,10 @@
           ==
     !>((side-of p))
     (expect-eq !>(~) !>((gj:orr p 'rows')))
-    ::  Monday before 5:00 is still the week of the 14th
-    (expect-eq !>('Week of Dec 14') !>((gs:orr (wk (day 1 ~h4.m59) os) 'head')))
+    ::  Monday before 5:00 is still the week of the 14th, on Monday
+    %+  expect-eq  !>(['Week of Dec 14' 'Mon 4:59'])
+    =/  q=json  (wk (day 1 ~h4.m59) os)
+    !>([(gs:orr q 'head') (gs:orr q 'at')])
     ::  a tie goes to the earlier day, and one trip is one
     %+  expect-eq  !>((jo '{"k":"BUSIEST","big":"Thursday","v":"1 trip"}'))
     !>((snag 0 (ga:orr (wk (day 0 ~h19) ~[tutor (oc 'Tutor' (day 5 ~h9) '' ~ '' '')]) 'side')))

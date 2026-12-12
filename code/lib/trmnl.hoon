@@ -186,15 +186,18 @@
   ?:  =(d p)  [& (cat 3 (name d) ' drives')]
   [& (rap 3 ~[(off d) sep (up p)])]
 ::  +label: the title, with the child's name before it when the event
-::  is one child's and the title does not already name them
+::  is one child's and the title does not already name them. The day
+::  views join the two with sep; +label-by joins them with any text, as
+::  the week's items do with a space.
 ::
-++  label
-  |=  =occ
+++  label  |=(=occ ^-(@t (label-by occ sep)))
+++  label-by
+  |=  [=occ by=@t]
   ^-  @t
   ?.  ?=([@ ~] kids.occ)  title.occ
   =/  kid=@t  i.kids.occ
   ?^  (find (trip (lower:orr kid)) (trip (lower:orr title.occ)))  title.occ
-  (rap 3 ~[kid sep title.occ])
+  (rap 3 ~[kid by title.occ])
 ::  +place-name: an address's first part, trimmed, at most 32 characters
 ::
 ++  place-name
@@ -407,7 +410,8 @@
 ::
 ::  +payload: the merge variables the markup draws, for a view at now.
 ::  Every view has view, head, label (the footer's), at (the tick's
-::  time), allday and side, a list of blocks {k, big, v}; a block with
+::  time, and on the week its day too, so a stale week is plain),
+::  allday and side, a list of blocks {k, big, v}; a block with
 ::  nothing to say is left out. The day views add rows and none, the
 ::  next view its banner, and the week its days.
 ::
@@ -421,8 +425,9 @@
   ::  before 05:00 the evening's tomorrow is still the day ahead
   =/  dawn=?  (lth l (add today ~h5))
   |^
+  =/  at=@t  ?.(?=(%week view) (clock l) (rap 3 ~[(short-day today) ' ' (clock l)]))
   %-  pairs:enjs:format
-  %+  weld  `(list [@t json])`~[['view' s+view] ['at' s+(clock l)]]
+  %+  weld  `(list [@t json])`~[['view' s+view] ['at' s+at]]
   ?-  view
     %today     today-view
     %next      next-view
@@ -500,7 +505,8 @@
         ['g' s+line.g]
         ['o' (gray-flag gray.g)]
     ==
-  ::  a week's item: w names who holds the legs of a gray one
+  ::  a week's item: the child and title joined by a space, the place
+  ::  of a one-off only, and w naming who holds the legs of a gray one
   ::
   ++  week-day
     |=  day=@da
@@ -514,13 +520,14 @@
     ^-  json
     =/  g  (legs o her name)
     =/  who=(list @t)  (murn ~[drop.o pick.o] |=(r=@t ?:(=('' r) ~ `(name r))))
+    =/  ps=(list [@t json])
+      :~  ['t' s+?:(allday.o '' (time-of start.o))]
+          ['e' s+(label-by o ' ')]
+          ['w' s+?.(gray.g '' (joined ' & ' (uniq who)))]
+          ['o' (gray-flag gray.g)]
+      ==
     %-  pairs:enjs:format
-    :~  ['t' s+?:(allday.o '' (time-of start.o))]
-        ['e' s+(label o)]
-        ['p' s+(place-name place.o)]
-        ['w' s+?.(gray.g '' (joined ' & ' (uniq who)))]
-        ['o' (gray-flag gray.g)]
-    ==
+    ?:(series.o ps [['p' s+(place-name place.o)] ps])
   ::  with a leave-by: who, by each trip's children or title, and where,
   ::  by each trip's place and time. Without: the first trip.
   ::
