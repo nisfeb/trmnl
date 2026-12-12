@@ -308,6 +308,10 @@
     !>((starts ~[~h17.m30 ~h16]))
     %+  expect-eq  !>(`(list (list @da))`~[~[(wed ~h16)] ~[(wed ~h17.m31)]])
     !>((starts ~[~h16 ~h17.m31]))
+    ::  6:30 is 150 minutes after 4:00 but 75 after 5:15
+    %+  expect-eq
+      !>(`(list (list @da))`~[~[(wed ~h16) (wed ~h17.m15) (wed ~h18.m30)]])
+    !>((starts ~[~h16 ~h17.m15 ~h18.m30]))
     (expect-eq !>(`(list (list @da))`~) !>((starts ~)))
   ==
 ++  test-leave-by
@@ -322,7 +326,8 @@
   ;:  weld
     %+  expect-eq  !>(`(unit (list occ))``~[(trip-at (wed ~h19))])
     !>((next-chain ts (wed ~h16.m10)))
-    %+  expect-eq  !>(`(unit (list occ))``~[(trip-at (wed ~h16)) (trip-at (wed ~h16.m45))])
+    ::  before 4:00, the 4:00 and 4:45 trips
+    %+  expect-eq  !>(`(unit (list occ))``(scag 2 ts))
     !>((next-chain ts (wed ~h15)))
     (expect-eq !>(`(unit (list occ))`~) !>((next-chain ts (wed ~h19))))
   ==
@@ -369,5 +374,15 @@
     (expect-eq !>(`view`%today) !>((pick-view (mon ~h5) ny ~ ~ ~)))
     (expect-eq !>(`view`%tomorrow) !>((pick-view (sun ~h4.m59) ny ~ ~ ~)))
     (expect-eq !>(`view`%tomorrow) !>((pick-view (mon ~h18.m30) ny ~ ~ ~)))
+  ==
+::  the weekday is New York's: Sunday 20:00 there is Monday 01:00 UTC,
+::  and Saturday 20:00 is Sunday 01:00 UTC
+::
+++  test-view-weekday-local
+  ;:  weld
+    %+  expect-eq  !>(`view`%week)
+    !>((pick-view (ny-at ~2026.12.20 ~h20) ny ~ ~ ~))
+    %+  expect-eq  !>(`view`%tomorrow)
+    !>((pick-view (ny-at ~2026.12.19 ~h20) ny ~ ~ ~))
   ==
 --
