@@ -56,12 +56,15 @@
         http-dispatch:io
           ::
           ::  /tick.sig: the screen, drawn at start and every quarter hour
-          ::  after (+draw). The next wake is set before each drawing: the
-          ::  kernel leaves a crashed fiber inert until something comes for
-          ::  it, so a drawing that crashes is tried again at the next
-          ::  quarter hour, when its wake comes. A wake that comes before
-          ::  its time (one a run before a restart left in the queue) is
-          ::  waited past.
+          ::  after (+draw). The next wake is set before each drawing. On
+          ::  the pinned kernel (grubbery 817909022ab9, ricsul's) a crash
+          ::  or a %fail bangs the fiber and nothing restarts it until a
+          ::  take comes for it: the wake is that take, so a drawing that
+          ::  crashes is tried again, from a clean start, at the next
+          ::  quarter hour. On an older kernel that restarts a failed fiber
+          ::  at once, +rise-later's wait does that job instead. A wake
+          ::  that comes before its time (one a run before a restart left
+          ::  in the queue) is waited past.
           ::
           [~ %'tick.sig']
         ;<  ~  bind:m  (rise-later prod "trmnl: the tick")
@@ -114,6 +117,14 @@
 ::  cannot import another desk's code. docs/logging.md in them is the
 ::  calendar's; this desk follows it with lines that begin "trmnl: ".
 ::  The four helpers they call, from calendar's libs, follow them.
+::
+::  +rise-later's own comment speaks of a kernel that restarts a failed
+::  fiber at once, with its crash in prod: the kernels of 2026-09, and
+::  any that still do. On the pinned kernel (grubbery 817909022ab9,
+::  ricsul's) prod is always ~ and a crash bangs the fiber until a take
+::  comes for it, so there +rise-later only takes the kick and rests an
+::  old /rise timer; the tick's next wake is what brings it back.
+::
 ::  develop's http-res is a core, the dist kernel's a door whose road is
 ::  unused: taken bare, it builds on both (version 43)
 ++  srv  http-res:io
@@ -395,6 +406,9 @@
   =/  her=@t  (gs:orr cfg 'her')
   =/  cal=@t  (gs:orr cfg 'calendar')
   =/  webhook=@t  (gs:orr cfg 'webhook')
+  ::  no token, no drive to ask: a Mapbox fault from before it was
+  ::  taken out has nothing left to stand for
+  =?  fs  =('' (gs:orr cfg 'mapbox'))  (clear fs 'mapbox')
   =/  unset=(list @t)
     %+  murn  ~[['webhook' webhook] ['calendar' cal] ['her' her]]
     |=([k=@t v=@t] ?:(=('' v) `k ~))
@@ -698,12 +712,16 @@
   ?.  =(wir (fall (mole |.(!<(path q.sage.u.in))) /))  [%wait ~]
   [%done ~]
 ::  +fetch: an HTTP request with a deadline, calendar's +fetch-hdr with
-::  the clock, the timer and the send asked softly: status 0 when the
-::  road /sys/iris/ is refused, the deadline passes or the connection
-::  drops. Earlier answers are dropped before it is sent (+wake-at). A
-::  late answer is waited out as long again and dropped, so the next
-::  request cannot take it for its own. The send's wire carries the time,
-::  so two requests are never one to iris.
+::  the clock and the send asked softly: status 0 when the road
+::  /sys/iris/ is refused, the deadline passes or the connection drops.
+::  The deadline's timer is not soft, by design: with /sys/behn/ refused
+::  the tick stops in +wake-at before anything is sent, rather than
+::  send a request it could not stop waiting for. Earlier answers are
+::  dropped before it is sent (+wake-at). A late answer is waited for
+::  two minutes more, as the calendar waits, and dropped, so the next
+::  request (the webhook's, after a late Mapbox answer) cannot take it
+::  for its own. The send's wire carries the time, so two requests are
+::  never one to iris.
 ::
 ++  fetch
   |=  [tag=@ta life=@dr =request:http]
@@ -720,7 +738,7 @@
     =/  m  (fiber:fiber:nexus ,~)
     ?.  ?=(%late res)  (pure:m ~)
     ;<  now=@da  bind:m  clock
-    ;<  ~  bind:m  (wake-at /fetch-drain (add now life))
+    ;<  ~  bind:m  (wake-at /fetch-drain (add now ~m2))
     ;<  *  bind:m  (take-fetch %fetch-drain)
     ;<  *  bind:m  (soft-behn /fetch-drain/rest [[/ %timer-rest] `wire`/fetch-drain])
     (pure:m ~)
