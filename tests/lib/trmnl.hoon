@@ -247,5 +247,7 @@
     (expect-eq !>(|) !>((visible (an-ev 'g' 'Gym' at '') hid)))
     (expect-eq !>(|) !>((visible (an-ev 'g' ' GYM ' at '') hid)))
     (expect-eq !>(&) !>((visible (an-ev 'g' 'Gymnastics' at '') hid)))
+    ::  a hidden title as pasted from the calendar, case and spaces kept
+    (expect-eq !>(|) !>((visible (an-ev 'g' 'gym' at '') (sy ~['Gym ']))))
   ==
 --

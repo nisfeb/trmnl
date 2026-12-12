@@ -91,12 +91,15 @@
   ^-  (unit [@t loaded:orr])
   =/  uid=@t  (uid-of-source:orr source.obs.r)
   ?:(=('' uid) ~ `[uid l])
-::  +visible: not one of the hidden titles (lower case, trimmed)
+::  +visible: not one of the hidden titles, both sides lower case and
+::  trimmed, so a title pasted from the calendar as it is still hides
 ::
 ++  visible
   |=  [=ev hidden=(set @t)]
   ^-  ?
-  !(~(has in hidden) (lower:orr (trim-cord:orr title.ev)))
+  =/  norm  |=(t=@t (lower:orr (trim-cord:orr t)))
+  =/  t=@t  (norm title.ev)
+  !(~(any in hidden) |=(h=@t =(t (norm h))))
 ::  +enrich: an event with its body's legs, children and place, or ~
 ::  for a work event. A moved instance, <uid>#<recurrence>, is found by
 ::  its series' uid. The rows are folded at the tick's time; the legs
