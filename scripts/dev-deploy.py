@@ -14,8 +14,9 @@ has). Files are written only when they differ, so a redeploy sends only
 what changed. --approve then grants the instance its own weir.json
 (approve-weir with it as `granted`; without `granted` this kernel grants
 an empty weir) and reloads its permits. --wait waits for the desk to
-take the stamp, then fails if anything under the desk is banged
-(GET /grubbery/api/bang).
+take the stamp, then (after --approve's grant, since a fresh install's
+tick parks until its weir is approved) fails if anything under the
+desk is banged (GET /grubbery/api/bang).
 
 Never point this at a real ship: it is for fleet ships (README.md). Get
 a cookie jar with scripts/hoon-test-kit/ship-cookie.sh.
@@ -111,17 +112,20 @@ def blot_for(name):
     return {'hoon': '/hoon', 'json': '/json'}.get(name.rsplit('.', 1)[-1])
 
 
-def wait(ship, desk, stamp):
-    """until the desk's code carries the stamp, then any bang under it"""
+def took(ship, desk, stamp):
+    """until the desk's code carries the stamp"""
     for _ in range(240):
         try:
             if json.loads(ship.text(desk + '/desk/code/version.json') or 'null')['version'] == stamp:
-                break
+                return
         except (TypeError, KeyError, ValueError):
             pass
         time.sleep(5)
-    else:
-        sys.exit(f'dev-deploy: {desk} did not take {stamp} in 20 minutes')
+    sys.exit(f'dev-deploy: {desk} did not take {stamp} in 20 minutes')
+
+
+def bangs(ship, desk, stamp):
+    """any bang under the desk, once the instance has reloaded"""
     time.sleep(10)  # the instance reloads after the code lands
     st, body = ship.req('/grubbery/api/bang' + desk + '/')
     bang = json.loads(body) if st == 200 else {'banged': f'HTTP {st}'}
@@ -177,9 +181,12 @@ def main():
             sys.exit(1)
 
     APP = kernel.app(ship.base, a.jar)
+    DESK = kernel.desk(ship.base, a.jar)
     if a.wait:
-        wait(ship, kernel.desk(ship.base, a.jar), stamp)
+        took(ship, DESK, stamp)
 
+    # the weir is granted before the bang check: a fresh install is refused
+    # every road, and its tick parks (a bang) until the weir is approved
     if a.approve:
         weir = None
         for _ in range(60):  # the instance appears once the desk has built
@@ -195,6 +202,9 @@ def main():
             print(f'dev-deploy: {path}: {st}')
             if st not in (200, 303):
                 sys.exit(out[:400].decode(errors='replace'))
+
+    if a.wait:
+        bangs(ship, DESK, stamp)
 
 
 if __name__ == '__main__':
