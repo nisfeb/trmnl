@@ -1,0 +1,82 @@
+<style>
+  .fs { position: relative; width: 800px; height: 480px; overflow: hidden; background: #fff; color: #000; box-sizing: border-box; }
+  .fs * { box-sizing: border-box; }
+  .fs .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; border-top: 3px solid #000; display: flex; align-items: center; padding: 0 20px; gap: 12px; font-size: 21px; font-weight: 700; background: #fff; }
+  .fs .bar .sq { flex: none; width: 24px; height: 24px; background: #000; border-radius: 5px; }
+  .fs .bar .r { margin-left: auto; font-weight: 400; }
+  .fs .body { position: absolute; left: 0; right: 0; top: 0; bottom: 56px; padding: 20px 24px; display: grid; grid-template-columns: minmax(0, 1fr) 208px; gap: 24px; overflow: hidden; }
+  .fs .main { min-width: 0; overflow: hidden; }
+  .fs .hdr { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid #000; padding-bottom: 6px; margin-bottom: 5px; font-size: 32px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+  .fs .hdr small { font-size: 19px; font-weight: 700; }
+  .fs .all { font-size: 19px; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .row { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 14px; padding: 7px 0; border-bottom: 1px dotted #000; align-items: baseline; }
+  .fs .row .t { font-size: 26px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .row .e { font-size: 24px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .row .s { font-size: 18px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .none { font-size: 19px; margin-top: 13px; }
+  .fs .next { background: #000; color: #fff; border-radius: 8px; padding: 10px 14px; margin: 6px 0 5px; }
+  .fs .next div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .next .l { font-size: 18px; font-weight: 800; letter-spacing: 1px; }
+  .fs .next .v { font-size: 43px; font-weight: 900; line-height: 1.05; }
+  .fs .next .s { font-size: 20px; font-weight: 600; }
+  .fs .wk { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 4px 0; border-bottom: 1px dotted #000; font-size: 19px; line-height: 1.2; }
+  .fs .wk:last-child { border-bottom: 0; }
+  .fs .wk b { font-size: 20px; }
+  .fs .wk .x { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .side { min-width: 0; border-left: 3px solid #000; padding-left: 20px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+  .fs .side .sec { min-width: 0; }
+  .fs .side .sec + .sec { border-top: 2px solid #000; padding-top: 10px; }
+  .fs .side .k { font-size: 18px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .side .big { font-size: 36px; font-weight: 900; line-height: 1.05; overflow-wrap: anywhere; }
+  .fs .side .big.lead { font-size: 56px; line-height: 1; }
+  .fs .side .v { font-size: 19px; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+</style>
+<div class="fs">
+  <div class="body">
+    <div class="main">
+      {% case view %}
+      {% when 'week' %}
+        <div class="hdr">{{ head }}</div>
+        {% for day in days %}
+          <div class="wk"><b>{{ day.d }}</b><span class="x">
+            {%- for it in day.x -%}
+              {%- if it.o == 1 -%}<span class="text--gray-50">
+                {%- if it.t != '' %}{{ it.t }} {% endif -%}{{ it.e }}{%- if it.p != '' %} · {{ it.p }}{% endif -%}{%- if it.w != '' %} · {{ it.w }}{% endif -%}
+              </span>{%- else -%}
+                {%- if it.t != '' %}{{ it.t }} {% endif -%}{{ it.e }}{%- if it.p != '' %} · {{ it.p }}{% endif -%}
+              {%- endif -%}
+              {%- unless forloop.last %} · {% endunless -%}
+            {%- endfor -%}
+          </span></div>
+        {% endfor %}
+      {% else %}
+        <div class="hdr">{{ head }}{% if view == 'next' %}<small>this afternoon</small>{% endif %}</div>
+        {% if allday != '' %}<div class="all">All day: {{ allday }}</div>{% endif %}
+        {% if view == 'next' %}
+          <div class="next"><div class="l">{{ banner.lead }}</div><div class="v">{{ banner.who }}</div>{% if banner.where != '' %}<div class="s">{{ banner.where }}</div>{% endif %}</div>
+        {% endif %}
+        {% for r in rows %}
+          <div class="row{% if r.o == 1 %} text--gray-50{% endif %}">
+            <div class="t">{{ r.t }}</div>
+            <div><div class="e">{{ r.e }}</div>
+              {%- if r.s != '' or r.g != '' -%}
+                <div class="s">{{ r.s }}{% if r.s != '' and r.g != '' %} · {% endif %}{% if r.g != '' %}<span class="text--gray-50">{{ r.g }}</span>{% endif %}</div>
+              {%- endif -%}
+            </div>
+          </div>
+        {% endfor %}
+        {% if empty != '' %}<div class="none text--gray-50">{{ empty }}</div>{% endif %}
+      {% endcase %}
+    </div>
+    <div class="side">
+      {% for b in side %}
+        <div class="sec">
+          {% if b.k != '' %}<div class="k">{{ b.k }}</div>{% endif %}
+          {% if b.big and b.big != '' %}<div class="big{% if b.k == '' %} lead{% endif %}">{{ b.big }}</div>{% endif %}
+          {% if b.v != '' %}<div class="v">{{ b.v }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="bar"><span class="sq"></span>{{ label }}<span class="r">{{ at }}</span></div>
+</div>

@@ -1,0 +1,9 @@
+{"view":"next","head":"Wed, Dec 16","label":"Today","at":"3:00","allday":"Teachers workday, Early release for all grades",
+"banner":{"lead":"LEAVE BY 3:35","who":"Max & Ada, then Sam, then Pat, then Max","where":"Bluebird Gym 4:00 · City Ballet 4:45 · Bluebird Gym 5:30"},
+"rows":[{"t":"4:00","e":"Max · Gymnastics Invitational Qualifier Round","s":"Bluebird Gym, 1200 Example Avenue, Springfield","g":"Sam picks up and drops at home","o":0},
+{"t":"4:45","e":"Ada · Advanced Ballet Technique Workshop Day","s":"City Ballet, 3400 Sample Boulevard Suite 210","g":"Sam picks up","o":1},
+{"t":"5:30","e":"Pat · Robotics Club Regional Practice Session","s":"Bluebird Gym, 1200 Example Avenue, Springfield","g":"","o":0},
+{"t":"6:15","e":"Max · Orchestra Spring Concert Dress Rehearsal","s":"Example High School, 77 Placeholder Lane","g":"Sam drops off","o":0},
+{"t":"7:00","e":"Ada · Recital Photographs With The Whole Cast","s":"City Ballet, 3400 Sample Boulevard Suite 210","g":"Pat picks up","o":1}],
+"empty":"",
+"side":[{"k":"","big":"74°","v":"now · low 54° · scattered thunderstorms late"},{"k":"GROCERY LIST","big":"128","v":"items"},{"k":"TOMORROW","big":"","v":"9:00 Tutor with a very long name that goes on and on"}]}
