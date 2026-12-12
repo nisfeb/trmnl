@@ -19,16 +19,17 @@
   .fs .next .l { font-size: 18px; font-weight: 800; letter-spacing: 1px; }
   .fs .next .v { font-size: 43px; font-weight: 900; line-height: 1.05; }
   .fs .next .s { font-size: 20px; font-weight: 600; }
-  .fs .wk { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 4px 0; border-bottom: 1px dotted #000; font-size: 19px; line-height: 1.2; }
+  .fs .wk { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 10px; padding: 2px 0; border-bottom: 1px dotted #000; font-size: 17px; line-height: 1.15; }
   .fs .wk:last-child { border-bottom: 0; }
-  .fs .wk b { font-size: 20px; }
-  .fs .wk .x { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .wk b { font-size: 19px; }
+  .fs .wk .x { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .fs .side { min-width: 0; border-left: 3px solid #000; padding-left: 20px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
   .fs .side .sec { min-width: 0; }
   .fs .side .sec + .sec { border-top: 2px solid #000; padding-top: 10px; }
   .fs .side .k { font-size: 18px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fs .side .big { font-size: 36px; font-weight: 900; line-height: 1.05; overflow-wrap: anywhere; }
+  .fs .side .big { font-size: 36px; font-weight: 900; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fs .side .big.lead { font-size: 56px; line-height: 1; }
+  .fs .side .big.word { font-size: 28px; }
   .fs .side .v { font-size: 19px; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 </style>
 <div class="fs">
@@ -74,7 +75,7 @@
       {% for b in side %}
         <div class="sec">
           {% if b.k and b.k != '' %}<div class="k">{{ b.k | escape }}</div>{% endif %}
-          {% if b.big and b.big != '' %}<div class="big{% unless b.k and b.k != '' %} lead{% endunless %}">{{ b.big | escape }}</div>{% endif %}
+          {% if b.big and b.big != '' %}{% assign n = b.big | size %}<div class="big{% unless b.k and b.k != '' %} lead{% endunless %}{% if n > 4 %} word{% endif %}">{{ b.big | escape }}</div>{% endif %}
           {% if b.v and b.v != '' %}<div class="v">{{ b.v | escape }}</div>{% endif %}
         </div>
       {% endfor %}
