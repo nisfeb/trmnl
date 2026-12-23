@@ -53,7 +53,7 @@ A healthy desk prints nothing. A fault prints once when it starts, `>> "trmnl: <
 
 The desk installs on a ship that runs grubbery and already has the calendar desk (a version with the next-days files) and orrery. It comes from this repo through the ship's forge, in three steps (`jar` holds a login cookie for the ship):
 
-1. Put the repo on the forge, following `main`:
+1. Put the repo on the forge, following `main`, and wait for its first pull (until `/apps/forge.git_forge/repos/trmnl.git_repo/data/tree/code/version.json` reads):
 
    ```bash
    curl -s -b jar -H 'content-type: application/json' -X POST $SHIP/grubbery/forge/api/add \
