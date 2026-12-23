@@ -4,15 +4,16 @@
   .fs .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; border-top: 3px solid #000; display: flex; align-items: center; padding: 0 20px; gap: 12px; font-size: 21px; font-weight: 700; background: #fff; }
   .fs .bar .sq { flex: none; width: 24px; height: 24px; background: #000; border-radius: 5px; }
   .fs .bar .r { margin-left: auto; font-weight: 400; }
-  .fs .body { position: absolute; left: 0; right: 0; top: 0; bottom: 56px; padding: 20px 24px; display: grid; grid-template-columns: minmax(0, 1fr) 208px; gap: 24px; overflow: hidden; }
+  .fs .body { position: absolute; left: 0; right: 0; top: 0; bottom: 56px; padding: 16px 24px 12px; display: grid; grid-template-columns: minmax(0, 1fr) 208px; gap: 24px; overflow: hidden; }
   .fs .main { min-width: 0; overflow: hidden; }
-  .fs .hdr { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid #000; padding-bottom: 6px; margin-bottom: 5px; font-size: 32px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+  .fs .hdr { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid #000; padding-bottom: 5px; margin-bottom: 4px; font-size: 32px; font-weight: 800; white-space: nowrap; overflow: hidden; }
   .fs .hdr small { font-size: 19px; font-weight: 700; }
-  .fs .all { font-size: 19px; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fs .row { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 14px; padding: 7px 0; border-bottom: 1px dotted #000; align-items: baseline; }
-  .fs .row .t { font-size: 26px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fs .row .e { font-size: 24px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fs .row .s { font-size: 18px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .all { font-size: 18px; margin: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .row { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 14px; padding: 5px 0; border-bottom: 1px dotted #000; align-items: baseline; }
+  .fs .row:last-child { border-bottom: 0; }
+  .fs .row .t { font-size: 25px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .row .e { font-size: 23px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs .row .s { font-size: 17px; line-height: 1.15; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fs .none { font-size: 19px; margin-top: 13px; }
   .fs .next { background: #000; color: #fff; border-radius: 8px; padding: 10px 14px; margin: 6px 0 5px; }
   .fs .next div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
